@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -20,12 +21,25 @@ const { writeFiles, verifyArtifactPaths } = await mod('io');
 const { parse } = await requireHtmlParser();
 const work = await fs.mkdtemp(path.join(process.env.AFF_TEST_WORKDIR ?? path.resolve(here, '..'), 'runtime-test-'));
 let server; let origin; let goodAudit;
+const lateTitle = 'Public catalog '.repeat(20) + '東京 clearance';
+const lateRobots = 'index, '.repeat(60) + 'nosnippet';
+const largePrefix = `<!doctype html><html lang="en"><head><!--${'x'.repeat(5_010_000)}-->`;
+const largeSuffix = `<title>${lateTitle}</title><meta name="robots" content="${lateRobots}"></head></html>`;
 
 test.before(async () => {
   server = http.createServer((req, res) => {
     if (req.url === '/invalid-redirect') { res.writeHead(302, { location: 'http://[' }); res.end(); return; }
     if (req.url === '/redirect') { res.writeHead(302, { location: `http://localhost:${server.address().port}/good` }); res.end('not retained'); return; }
     if (req.url === '/large') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('X'.repeat(20000)); return; }
+    if (req.url === '/large-document') {
+      const suffix = Buffer.from(largeSuffix);
+      const multibyte = suffix.indexOf(Buffer.from('東'));
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'index, '.repeat(150) + 'nosnippet' });
+      res.write(largePrefix);
+      res.write(suffix.subarray(0, multibyte + 1));
+      res.end(suffix.subarray(multibyte + 1));
+      return;
+    }
     if (req.url === '/slow') { setTimeout(() => { res.writeHead(200); res.end('late'); }, 400); return; }
     if (req.url === '/blocked') { res.writeHead(403, { 'content-type': 'text/html' }); res.end('<html lang="en"><title>Denied</title></html>'); return; }
     if (req.url === '/missing') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><html><head></head><body>Sample</body></html>'); return; }
@@ -114,6 +128,25 @@ test('byte limit and timeout preserve honest partial reports', async () => {
   const slow = await collect('/slow', 'slow', ['--timeout-ms', '100'], 2);
   assert.equal(large.coverage.check_outcomes.passed, 0); assert.equal(slow.coverage.check_outcomes.passed, 0);
 });
+test('HTTP collection reads beyond the former live limit and records only explicit byte budgets', async () => {
+  const audit = await collect('/large-document', 'large-document');
+  assert.equal(audit.evidence[0].observed_data.bytes, Buffer.byteLength(largePrefix + largeSuffix));
+  assert.equal(audit.evidence[0].observed_data.complete, true);
+  assert(audit.evidence[0].observed_data.headers['x-robots-tag'].endsWith('nosnippet'));
+  assert.equal(audit.evidence[1].observed_data.title_excerpt, lateTitle);
+  assert.equal(audit.evidence[1].observed_data.robots[0].directives, lateRobots);
+  assert.equal(audit.checks.find((c) => c.rule_id === 'AFF-SEM-004').outcome, 'passed');
+  assert(!Object.hasOwn(audit.scope.budgets, 'max_response_bytes'));
+
+  const limited = await collect('/large-document', 'large-document-limited', ['--max-bytes', '5000000'], 2);
+  assert.equal(limited.scope.budgets.max_response_bytes, 5_000_000);
+  assert.equal(limited.evidence[0].observed_data.collector_error, 'byte_limit');
+  assert.equal(limited.evidence[1].observed_data.complete, false);
+  assert.equal(limited.coverage.check_outcomes.passed, 0);
+
+  const highBudget = await collect('/good', 'high-byte-budget', ['--max-bytes', '60000000']);
+  assert.equal(highBudget.scope.budgets.max_response_bytes, 60_000_000);
+});
 test('access barrier does not become a title or accessibility defect', async () => {
   const audit = await collect('/blocked', 'blocked');
   assert.equal(audit.findings.length, 0); assert.equal(audit.checks.find((c) => c.rule_id === 'AFF-SEM-004').reason_code, 'site_access_barrier');
@@ -161,8 +194,25 @@ test('retained-file integrity uses actual bytes', async () => {
   a.evidence[0].artifact_path = 'excerpt.txt'; a.evidence[0].sha256 = '0'.repeat(64);
   assert((await verifyArtifactPaths(a, dir)).some((error) => error.includes('SHA-256')));
 });
+test('canonical validation accepts reports and retained evidence beyond the former byte limits', async () => {
+  const audit = structuredClone(goodAudit);
+  const directory = path.join(work, 'large-report');
+  await fs.mkdir(directory);
+  const evidence = audit.evidence[0];
+  const bytes = Buffer.alloc(21 * 1024 * 1024, 0x61);
+  evidence.artifact_path = 'large-artifact.txt';
+  evidence.sha256 = createHash('sha256').update(bytes).digest('hex');
+  evidence.observed_data.large_fixture = '"'.repeat(6 * 1024 * 1024 + 1);
+  const artifact = path.join(directory, evidence.artifact_path);
+  const input = path.join(directory, 'audit.json');
+  await fs.writeFile(artifact, bytes);
+  await fs.writeFile(input, JSON.stringify(audit));
+  await command(['validate', '--input', input]);
+  await fs.appendFile(artifact, 'changed tail');
+  const invalid = await command(['validate', '--input', input], 1);
+  assert.match(invalid.stderr, /do not match the recorded SHA-256/);
+});
 test('report refuses a retained artifact path changed by redaction before any rewrite', async () => {
-  const { createHash } = await import('node:crypto');
   const a = structuredClone(goodAudit); const dir = path.join(work, 'private-filename'); await fs.mkdir(path.join(dir, 'evidence'), { recursive: true });
   const bytes = 'safe fixture excerpt'; const filename = 'evidence/tester@example.com.txt';
   await fs.writeFile(path.join(dir, filename), bytes);

@@ -19,7 +19,7 @@ function find(node, name) {
 
 export function inspectInitialHtml(body, parse) {
   const parseErrors = [];
-  const tree = parse(body, { sourceCodeLocationInfo: true, onParseError: (error) => { if (parseErrors.length < 20) parseErrors.push(error.code); } });
+  const tree = parse(body, { onParseError: (error) => { if (parseErrors.length < 20) parseErrors.push(error.code); } });
   const html = find(tree, 'html'); const head = (html?.childNodes ?? []).find((n) => n.tagName === 'head');
   const titleNode = (head?.childNodes ?? []).find((n) => n.tagName === 'title');
   const title = titleNode ? textContent(titleNode).trim() : '';
@@ -27,11 +27,11 @@ export function inspectInitialHtml(body, parse) {
   if (lang?.trim()) { try { languageSyntaxValid = Intl.getCanonicalLocales(lang.trim()).length === 1; } catch { /* invalid language syntax */ } }
   const meta = (head?.childNodes ?? []).filter((n) => n.tagName === 'meta');
   const charset = meta.map((node) => attr(node, 'charset')).find(Boolean) ?? null;
-  const robots = meta.filter((node) => /^(robots|googlebot|bingbot)$/i.test(attr(node, 'name') ?? '')).map((node) => ({ agent: attr(node, 'name'), directives: redactText((attr(node, 'content') ?? '').slice(0, 400)) }));
+  const robots = meta.filter((node) => /^(robots|googlebot|bingbot)$/i.test(attr(node, 'name') ?? '')).map((node) => ({ agent: attr(node, 'name'), directives: redactText(attr(node, 'content') ?? '') }));
   const canonicalCount = (head?.childNodes ?? []).filter((node) => node.tagName === 'link' && (attr(node, 'rel') ?? '').toLowerCase().split(/\s+/).includes('canonical')).length;
   return {
-    title_present: Boolean(titleNode), title_nonempty: Boolean(title), title_excerpt: redactText(title.slice(0, 240)),
-    root_lang_present: lang !== null, root_lang: lang ? redactText(lang.slice(0, 80)) : null, root_lang_syntax_valid: languageSyntaxValid,
+    title_present: Boolean(titleNode), title_nonempty: Boolean(title), title_excerpt: redactText(title),
+    root_lang_present: lang !== null, root_lang: lang ? redactText(lang) : null, root_lang_syntax_valid: languageSyntaxValid,
     language_tag_uncertainty: Boolean(lang?.trim() && !languageSyntaxValid && /^[a-z]{1,8}(?:-[a-z0-9]{1,8})*$/i.test(lang.trim())),
     charset, robots, canonical_count: canonicalCount,
     parse_error_count_capped: parseErrors.length, parse_errors: parseErrors,
@@ -57,7 +57,7 @@ export async function performCollection(url, options) {
     const result = await collectHttp(url, { allowOrigins: audit.scope.allowed_origins, allowLocalhostFixture: options.fixture, maxBytes: options.maxBytes, timeoutMs: options.timeoutMs, maxRequests: options.maxRequests });
     const stateId = audit.scope.planned_states[0]; const capturedAt = new Date().toISOString();
     audit.states.push({ id: stateId, url: result.finalUrl, origin: new URL(result.finalUrl).origin, captured_at: capturedAt, session_scope: 'observed_anonymously', viewport: { width: null, height: null }, representation: 'initial_http_response', baseline: true, notes: ['One public HTTP response; no JavaScript execution or browser state.'] });
-    for (const name of ['initial_response', 'network_egress', 'network_metadata', 'request_timing', 'response_bodies']) audit.capabilities.capabilities[name] = { status: 'available', reason: name === 'response_bodies' ? 'The bounded public response was inspected transiently; raw bytes were not retained.' : 'Observed during this explicit public request.', adapter: 'node-http', version: '1.0.0', limitations: ['Only HTTP collector traffic is represented; no browser subrequests or previous traffic.'] };
+    for (const name of ['initial_response', 'network_egress', 'network_metadata', 'request_timing', 'response_bodies']) audit.capabilities.capabilities[name] = { status: 'available', reason: name === 'response_bodies' ? 'The public response was inspected transiently; raw bytes were not retained.' : 'Observed during this explicit public request.', adapter: 'node-http', version: CLI_COLLECTOR.version, limitations: ['Only HTTP collector traffic is represented; no browser subrequests or previous traffic.'] };
     const metadata = observation(audit, { channel: 'http_response', summary: `Public document returned HTTP ${result.status}; ${result.bytes} response bytes were read.`, data: { status: result.status, complete: result.complete, bytes: result.bytes, duration_ms: result.durationMs, headers: result.headers, redirects_and_final: result.attempts }, stateId });
     metadata.sanitized_url = result.finalUrl; audit.evidence.push(metadata);
     const contentType = String(result.headers['content-type'] ?? '').toLowerCase();
@@ -106,7 +106,7 @@ export async function performCollection(url, options) {
     if (!error.code || !/^[a-z_]+$/.test(error.code)) throw error;
     const evidence = observation(audit, { channel: 'observation', summary: `Collection could not complete: ${redactText(error.message)}`, data: { collector_error: error.code }, stateId: null });
     audit.evidence.push(evidence);
-    audit.capabilities.capabilities.network_egress = { status: ['non_public_target', 'origin_out_of_scope', 'credentials_in_url', 'sensitive_url', 'suspected_mutation', 'fixture_scope', 'https_downgrade'].includes(error.code) ? 'denied' : 'failed', reason: redactText(error.message), adapter: 'node-http', version: '1.0.0' };
+    audit.capabilities.capabilities.network_egress = { status: ['non_public_target', 'origin_out_of_scope', 'credentials_in_url', 'sensitive_url', 'suspected_mutation', 'fixture_scope', 'https_downgrade'].includes(error.code) ? 'denied' : 'failed', reason: redactText(error.message), adapter: 'node-http', version: CLI_COLLECTOR.version };
     audit.capabilities.capabilities.initial_response = { status: 'failed', reason: 'No complete response was available for initial-document checks.' };
     const attempts = error.attempts ?? [];
     if (attempts.length) {

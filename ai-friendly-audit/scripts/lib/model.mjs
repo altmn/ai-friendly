@@ -3,7 +3,7 @@ import { readCatalog, readModule } from './io.mjs';
 import { calculateCoverage } from './validation.mjs';
 import { PRIVACY_LIMITATION, sanitizeUrl } from './privacy.mjs';
 
-export const CLI_COLLECTOR = { name: 'ai-friendly-audit-cli', version: '1.0.0', runtime: `Node.js ${process.versions.node}` };
+export const CLI_COLLECTOR = { name: 'ai-friendly-audit-cli', version: '1.1.0', runtime: `Node.js ${process.versions.node}` };
 export const CHECKLIST_SUBJECTS = [
   'Semantic controls, labels, keyboard and state', 'Retained form input and associated errors',
   'Dialog focus, overlays, targets and hydration', 'Sensitive field markup and logging exclusions',
@@ -24,11 +24,11 @@ export async function detectCapabilities() {
   const module = await readModule();
   const capabilities = {};
   for (const name of module.capability_requirements.capability_names) capabilities[name] = {
-    status: 'unsupported', reason: 'The standalone HTTP CLI does not expose this host/browser capability. A host adapter may provide it separately.', adapter: 'node-http', version: '1.0.0'
+    status: 'unsupported', reason: 'The standalone HTTP CLI does not expose this host/browser capability. A host adapter may provide it separately.', adapter: 'node-http', version: CLI_COLLECTOR.version
   };
   for (const name of ['terminal', 'filesystem']) capabilities[name] = { status: 'available', reason: 'The Node CLI is running and has read the local package manifest.', probe: 'current process and local manifest read', adapter: 'node', version: process.versions.node };
-  capabilities.http_retrieval = { status: 'available', reason: 'The bounded Node HTTP collector is present; target egress is not yet tested.', adapter: 'node-http', version: '1.0.0' };
-  for (const name of ['initial_response', 'network_egress', 'network_metadata', 'request_timing', 'response_bodies']) capabilities[name] = { status: 'not_attempted', reason: 'No target request has been made.', adapter: 'node-http', version: '1.0.0' };
+  capabilities.http_retrieval = { status: 'available', reason: 'The Node HTTP collector is present; target egress is not yet tested.', adapter: 'node-http', version: CLI_COLLECTOR.version };
+  for (const name of ['initial_response', 'network_egress', 'network_metadata', 'request_timing', 'response_bodies']) capabilities[name] = { status: 'not_attempted', reason: 'No target request has been made.', adapter: 'node-http', version: CLI_COLLECTOR.version };
   capabilities.original_source = { status: 'not_attempted', reason: 'No original frontend source was supplied or inspected.' };
   return { schema_version: '1.0.0', id: `capabilities-${randomUUID()}`, captured_at: new Date().toISOString(), conversation_surface: 'cli', execution_location: 'unknown', browser_context: null, capabilities };
 }
@@ -51,7 +51,7 @@ export function makeGuideCoverage(catalog, checks, owners = []) {
   });
 }
 
-export async function newAudit(url, { allowOrigins, fixture = false, maxBytes = 2_000_000, timeoutMs = 20_000, maxRequests = 5 } = {}) {
+export async function newAudit(url, { allowOrigins, fixture = false, maxBytes, timeoutMs = 20_000, maxRequests = 5 } = {}) {
   const module = await readModule(); const catalog = await readCatalog(); const capabilities = await detectCapabilities();
   const now = new Date().toISOString(); const target = sanitizeUrl(url); const stateId = 'state-initial-response';
   const checks = catalog.rules.filter((r) => r.evidence_scope !== 'owner_verification_required').map((rule, index) => ({
@@ -80,7 +80,11 @@ export async function newAudit(url, { allowOrigins, fixture = false, maxBytes = 
       priority_tasks: ['Inspect the initial public document response.', 'Identify whether its initial title and language metadata are usable.', 'Record retrieval and discovery evidence gaps for a host-driven task audit.'],
       session: { status: 'anonymous', credential_exported: false, notes: 'No browser session is attached or transferred.' }, viewport: { width: null, height: null },
       intended_locale: null, intended_timezone: null, intended_currency: null, effective_locale: null, effective_timezone: null, effective_currency: null,
-      content_use_intent: 'unknown_unless_supplied', budgets: { ...module.defaults.budget, max_routes: 1, max_states: 1, max_requests: maxRequests, max_response_bytes: maxBytes, request_timeout_ms: timeoutMs, max_concurrent_pages: 1 }
+      content_use_intent: 'unknown_unless_supplied', budgets: {
+        ...module.defaults.budget, max_routes: 1, max_states: 1, max_requests: maxRequests,
+        request_timeout_ms: timeoutMs, max_concurrent_pages: 1,
+        ...(maxBytes === undefined ? {} : { max_response_bytes: maxBytes })
+      }
     },
     capabilities, states: [], evidence: [], checks, findings: [], journeys: [], representation_comparisons: [], compatibility_tests: [], owner_verification: owners,
     guide_coverage: makeGuideCoverage(catalog, checks, owners), coverage: {},

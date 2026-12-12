@@ -13,7 +13,7 @@ export function redactText(value) {
     .replace(/\b(?:sk|pk)_(?:live|test)_[A-Za-z0-9_-]+\b/g, '[redacted-token]')
     .replace(/\b(?:sk|ghp|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{12,}\b/g, '[redacted-token]')
     .replace(/((?:password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s,;<>]+)/gi, '$1[redacted]')
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+    .replace(/(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, '[redacted-number]')
     .replace(/https?:\/\/[^\s<>"']+/gi, (url) => sanitizeUrl(url))
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');

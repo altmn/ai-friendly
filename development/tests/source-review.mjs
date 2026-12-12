@@ -68,11 +68,19 @@ test('missing and ambiguous labelledby targets stay unresolved',async()=>{
   assert(d.controls[0].labelledby.every(x=>x.text===null));
   assert.equal(d.controls[1].labelledby[0].text,'Project code');
 });
-test('bounded source view reports omitted controls and oversized names honestly',async()=>{
-  const d=await inspect('<input aria-label="'+ 'X'.repeat(1100)+'">'+'<input>'.repeat(51));
-  assert.equal(d.source_control_count,52);assert.equal(d.controls.length,50);assert.equal(d.omitted_controls,2);
-  assert.equal(d.controls[0].aria_label,null);
-  assert(d.controls[0].limitations.includes('aria_label exceeds 1024 characters; value omitted'));
+test('large source preserves late controls, full names, and inventories over 64 KiB', async () => {
+  const label = 'L'.repeat(1300) + ' Customs reference';
+  const aria = 'A'.repeat(1300) + ' Clearance identifier';
+  const firstControls = (`<label>${label}<input aria-label="${aria}"></label>`).repeat(51);
+  const d = await inspect(`<!--${'é'.repeat(1_010_000)}-->${firstControls}<label for="last">${label}</label><span id="details">${aria}</span><input id="last" aria-labelledby="details">`, 'large.html');
+  assert.equal(d.source_control_count, 52);
+  assert.equal(d.controls.length, 52);
+  assert.equal(d.omitted_controls, 0);
+  assert(Buffer.byteLength(JSON.stringify(d)) > 65_536);
+  assert.deepEqual(d.controls[50].label_text, [label]);
+  assert.equal(d.controls[50].aria_label, aria);
+  assert.deepEqual(d.controls[51].label_text, [label]);
+  assert.deepEqual(d.controls[51].labelledby, [{ text: aria, reason: null }]);
 });
 test('source input limit and malformed UTF-8 fail closed with no partial JSON',async()=>{
   const file=path.join(work,'bounded.html');await fs.writeFile(file,'x'.repeat(2048));
@@ -81,9 +89,17 @@ test('source input limit and malformed UTF-8 fail closed with no partial JSON',a
   assert.equal((await command(['inspect-source','--input',file],1)).stdout,'');
   assert.equal((await command(['inspect-source','--input',work],1)).stdout,'');
 });
-test('source inventory output quota fails without emitting partial or excessive JSON',async()=>{
-  const file=path.join(work,'many-labels.html');
-  await fs.writeFile(file,('<label for="field">'+'A'.repeat(900)+'</label>').repeat(80)+'<input id="field">');
-  const r=await command(['inspect-source','--input',file],1);
-  assert.equal(r.stdout,'');assert.match(r.stderr,/exceeds 65536 output bytes/);
+test('source inventory ranges preserve indices and labels across the complete source', async () => {
+  const html = '<label for="first">Before</label><label>Wrapped<input id="first"></label><label for="first">After</label>'
+    + '<input aria-labelledby="final-label"><input><span id="final-label">Final label</span>';
+  const first = await inspect(html, 'ranges.html', ['--control-count', '1']);
+  assert.deepEqual(first.controls[0].label_text, ['Before', 'Wrapped', 'After']);
+  assert.equal(first.source_control_count, 3);
+  assert.equal(first.omitted_controls, 2);
+  assert.equal(first.next_control, 2);
+  const tail = await inspect(html, 'ranges.html', ['--start-control', '2', '--control-count', '2']);
+  assert.deepEqual(tail.controls.map((c) => c.index), [2, 3]);
+  assert.deepEqual(tail.controls[0].labelledby, [{ text: 'Final label', reason: null }]);
+  assert.equal(tail.omitted_controls, 1);
+  assert.equal(tail.next_control, null);
 });

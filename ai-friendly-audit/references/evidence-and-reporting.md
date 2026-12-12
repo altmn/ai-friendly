@@ -124,7 +124,7 @@ node scripts/audit.mjs inspect-source --input /approved/form.html
 
 Run these as alternative entry paths, not a mandatory sequence writing the same initialized output repeatedly. Generated names are protected against overwrite; use distinct directories or the explicit `--overwrite` only when replacing your own intended artifacts. `capabilities` can print without `--out`. Use `--schema NAME` to validate a non-audit JSON record against its schema.
 
-`collect` fetches one explicit document plus allowed redirects; it does not crawl a whole website. Available bounds include `--max-bytes`, `--timeout-ms`, and `--max-requests`. `--allow-origin` can be repeated for already-authorized origins. `--allow-localhost-fixture` is only for an intended local test fixture and labels that capture controlled. It does not authorize arbitrary internal-network exploration.
+`collect` fetches one explicit document plus allowed redirects. It uses an operation timeout and a request count limit. Use `--max-bytes` to set an explicit per-response byte budget. A response interrupted by that budget, the host, or the connection leaves full-response checks untested. `--allow-origin` can be repeated for already-authorized origins. `--allow-localhost-fixture` is limited to an intended local test fixture and labels that capture controlled.
 
 `import` accepts a complete normalized `audit.json` report, not arbitrary HAR/DOM exports. The agent must first interpret and normalize host evidence with accurate provenance, references, and sanitization. Reports derive from canonical data and cannot invent missing observation channels or trials.
 

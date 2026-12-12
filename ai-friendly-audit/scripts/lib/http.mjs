@@ -2,6 +2,7 @@ import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { StringDecoder } from 'node:string_decoder';
 import { isCredentialParameter, redactText, sanitizeUrl } from './privacy.mjs';
 
 export class CollectionError extends Error {
@@ -100,7 +101,7 @@ async function resolvePublic(url, allowLocalhostFixture, timeoutMs) {
 const keptHeaders = ['content-type', 'content-length', 'cache-control', 'age', 'vary', 'x-robots-tag', 'date', 'last-modified', 'retry-after'];
 function metadataHeaders(headers) {
   const result = {};
-  for (const key of keptHeaders) if (headers[key] !== undefined) result[key] = redactText(String(headers[key]).slice(0, 1000));
+  for (const key of keptHeaders) if (headers[key] !== undefined) result[key] = redactText(String(headers[key]));
   result.etag_present = headers.etag !== undefined;
   return result;
 }
@@ -122,7 +123,7 @@ async function requestOne(url, options) {
       observed = { url: sanitizeUrl(url.href), status, headers, complete: false };
       if ([301, 302, 303, 307, 308].includes(status)) {
         const location = response.headers.location;
-        response.destroy(); // Redirect bodies are unnecessary and must not stream without a budget.
+        response.destroy(); // Only the final document is needed.
         finish(null, { status, headers, location, body: null, bytes: 0, durationMs: Math.round(performance.now() - started), complete: true }); return;
       }
       const encoding = String(response.headers['content-encoding'] ?? 'identity').toLowerCase();
@@ -130,17 +131,34 @@ async function requestOne(url, options) {
         response.destroy(); finish(new CollectionError('unsupported_encoding', 'The server returned compressed bytes despite an identity request; no body was persisted.')); return;
       }
       const contentLength = Number(response.headers['content-length']);
-      if (Number.isFinite(contentLength) && contentLength > options.maxBytes) {
+      if (options.maxBytes !== undefined && contentLength > options.maxBytes) {
         response.destroy(); finish(new CollectionError('byte_limit', 'The response exceeds the configured byte limit.')); return;
       }
-      const chunks = []; let bytes = 0;
+      const chunks = [];
+      const decoder = new StringDecoder('utf8');
+      let bytes = 0;
+      const streamFailure = () => finish(new CollectionError('response_failure', 'The response stream ended unexpectedly.'));
       response.on('data', (chunk) => {
         bytes += chunk.length;
-        if (bytes > options.maxBytes) { response.destroy(); finish(new CollectionError('byte_limit', 'The response exceeds the configured byte limit.')); }
-        else chunks.push(chunk);
+        if (options.maxBytes !== undefined && bytes > options.maxBytes) {
+          finish(new CollectionError('byte_limit', 'The response exceeds the configured byte limit.'));
+          response.destroy();
+          return;
+        }
+        chunks.push(decoder.write(chunk));
       });
-      response.on('end', () => finish(null, { status, headers, body: Buffer.concat(chunks).toString('utf8'), bytes, durationMs: Math.round(performance.now() - started), complete: response.complete }));
-      response.on('error', () => finish(new CollectionError('response_failure', 'The response stream ended unexpectedly.')));
+      response.on('end', () => {
+        if (!response.complete) { streamFailure(); return; }
+        try {
+          chunks.push(decoder.end());
+          finish(null, { status, headers, body: chunks.join(''), bytes, durationMs: Math.round(performance.now() - started), complete: true });
+        } catch (error) {
+          if (!(error instanceof RangeError)) { finish(error); return; }
+          finish(new CollectionError('response_resource_limit', 'The Node runtime could not represent the complete response as text.'));
+        }
+      });
+      response.on('aborted', streamFailure);
+      response.on('error', streamFailure);
     });
     timer = setTimeout(() => { req.destroy(); finish(new CollectionError('request_timeout', 'The response exceeded the configured request time limit.')); }, options.timeoutMs);
     req.on('error', (err) => finish(err instanceof CollectionError ? err : new CollectionError('network_failure', `Public fetch failed (${/^[A-Z0-9_]+$/.test(err.code ?? '') ? err.code : 'transport_error'}).`)));
@@ -148,7 +166,7 @@ async function requestOne(url, options) {
   });
 }
 
-export async function collectHttp(value, { allowOrigins, allowLocalhostFixture = false, timeoutMs = 15000, maxBytes = 2 * 1024 * 1024, maxRequests = 5 } = {}) {
+export async function collectHttp(value, { allowOrigins, allowLocalhostFixture = false, timeoutMs = 15000, maxBytes, maxRequests = 5 } = {}) {
   const origins = new Set(allowOrigins ?? [new URL(value).origin]);
   let target = validateTarget(value, { allowOrigins: origins, allowLocalhostFixture });
   if (allowLocalhostFixture && !isLoopbackHost(target.hostname)) throw new CollectionError('fixture_scope', '--allow-localhost-fixture may only target an explicit loopback fixture.');

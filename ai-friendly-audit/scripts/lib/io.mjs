@@ -1,41 +1,63 @@
-import { promises as fs } from 'node:fs';
+import { constants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 
 export const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const DEFAULT_MAX_JSON_BYTES = 12 * 1024 * 1024;
-
-export async function readJson(file, limit = DEFAULT_MAX_JSON_BYTES) {
-  const stat = await fs.stat(file);
-  if (!stat.isFile() || stat.size > limit) throw new Error('JSON input must be a regular file within the size limit.');
-  return parseJson(await fs.readFile(file, 'utf8'));
+export async function readJson(file) {
+  const input = await fs.open(file, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    if (!(await input.stat()).isFile()) throw new Error('JSON input must be a regular file.');
+    return parseJson(await input.readFile('utf8'));
+  } finally {
+    await input.close();
+  }
 }
 
 export function parseJson(text) {
   const value = JSON.parse(text);
-  const tokens = text.match(/"(?:[^"\\]|\\.)*"|[{}\[\]:,]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/g) ?? [];
-  let at = 0;
+  const tokens = /["{}\[\]:,]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/g;
+  const stringMarkers = /["\\]/g;
+  let next;
+  function advance() {
+    const token = next;
+    const match = tokens.exec(text);
+    next = match?.[0];
+    if (next === '"') {
+      // JSON.parse already validated syntax. Skip escaped quotes without
+      // backtracking or allocating tokens for the entire document.
+      stringMarkers.lastIndex = tokens.lastIndex;
+      let marker = stringMarkers.exec(text);
+      while (marker[0] === '\\') {
+        stringMarkers.lastIndex++;
+        marker = stringMarkers.exec(text);
+      }
+      tokens.lastIndex = stringMarkers.lastIndex;
+      next = text.slice(match.index, tokens.lastIndex);
+    }
+    return token;
+  }
+  advance();
   function visit(depth = 0) {
     if (depth > 256) throw new Error('JSON nesting exceeds 256 levels.');
-    const token = tokens[at++];
+    const token = advance();
     if (token === '{') {
       const keys = new Set();
-      while (tokens[at] !== '}') {
-        const key = JSON.parse(tokens[at++]);
+      while (next !== '}') {
+        const key = JSON.parse(advance());
         if (keys.has(key)) throw new Error('Duplicate JSON object key.');
-        keys.add(key); at++; visit(depth + 1);
-        if (tokens[at] !== ',') break;
-        at++;
+        keys.add(key); advance(); visit(depth + 1);
+        if (next !== ',') break;
+        advance();
       }
-      at++;
+      advance();
     } else if (token === '[') {
-      while (tokens[at] !== ']') {
+      while (next !== ']') {
         visit(depth + 1);
-        if (tokens[at] !== ',') break;
-        at++;
+        if (next !== ',') break;
+        advance();
       }
-      at++;
+      advance();
     }
   }
   visit(); return value;
@@ -115,11 +137,16 @@ export async function verifyArtifactPaths(audit, inputDirectory) {
       const real = await fs.realpath(path.resolve(base, relative));
       if (!real.startsWith(`${base}${path.sep}`)) errors.push(`Evidence ${e.id}: artifact escapes the run directory.`);
       else {
-        const stat = await fs.stat(real);
-        if (!stat.isFile()) errors.push(`Evidence ${e.id}: artifact is not a file.`);
-        else if (e.sha256 !== null && e.sha256 !== undefined) {
-          if (stat.size > 20 * 1024 * 1024) errors.push(`Evidence ${e.id}: retained artifact exceeds the 20 MiB integrity-check limit.`);
-          else if (createHash('sha256').update(await fs.readFile(real)).digest('hex') !== e.sha256) errors.push(`Evidence ${e.id}: retained bytes do not match the recorded SHA-256.`);
+        const artifact = await fs.open(real, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
+        try {
+          if (!(await artifact.stat()).isFile()) errors.push(`Evidence ${e.id}: artifact is not a file.`);
+          else if (e.sha256 !== null && e.sha256 !== undefined) {
+            const hash = createHash('sha256');
+            for await (const chunk of artifact.createReadStream({ autoClose: false })) hash.update(chunk);
+            if (hash.digest('hex') !== e.sha256) errors.push(`Evidence ${e.id}: retained bytes do not match the recorded SHA-256.`);
+          }
+        } finally {
+          await artifact.close();
         }
       }
     } catch { errors.push(`Evidence ${e.id}: referenced artifact is unavailable.`); }

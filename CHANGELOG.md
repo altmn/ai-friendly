@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — 2026-12-12
+
+- Inspect supplied HTML without fixed input, control-count, name-length, or
+  inventory-size cutoffs. Select a control range when a tool limits display.
+- Collect live HTTP responses without a default byte cutoff. An optional
+  caller-selected budget still stops collection and records incomplete evidence.
+- Open larger audit reports and check retained evidence hashes in chunks.
+
 ## 1.0.1 — 2026-11-27
 
 - Lead the README with a brief outcome and a fictional furniture-shop example;

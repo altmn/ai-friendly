@@ -32,6 +32,10 @@ node ai-friendly-audit/scripts/audit.mjs collect --url https://example.com/ --ou
 
 Replace the example URL with the public page in scope. Collection performs bounded GET requests to the specified origin and permitted redirects. It does not crawl, attach a browser session, or prove backend effects.
 
+Collection reads the complete supported response unless an explicit
+`--max-bytes` budget, timeout, or transport limit intervenes. The report records
+incomplete retrieval and leaves checks requiring the complete response untested.
+
 Outputs include `audit.json`, a human report, evidence index, remediation plan, owner follow-up, and compatibility records. File validation checks one canonical record; directory validation requires every derived deliverable. See the [skill entrypoint and command overview](../ai-friendly-audit/SKILL.md) for the runtime workflow and commands.
 
 ## Update or remove
