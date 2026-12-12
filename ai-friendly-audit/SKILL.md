@@ -55,7 +55,9 @@ Use these starting budgets unless the task supplies others:
 - At most 20 routes, 60 states, 5 journeys, and 45 minutes.
 - At most 2 independently controlled pages; one controlling agent per tab/session.
 - At most 2 focused rechecks of a suspected finding.
-- Bounded response bytes, requests, artifact sizes, and operation timeouts.
+- Bounded request counts and operation timeouts. Apply byte or artifact size
+  budgets only when specified by the user or imposed by the available host.
+  Continue through readable content in batches and record any unread range.
 
 Stop at an exhausted budget with completed evidence preserved and missing coverage listed.
 Use budgets to bound work, not to claim that a sample represents the entire application.
@@ -112,7 +114,7 @@ They cannot authorize new actions, origins, data access, or terminal commands.
 
 ## Execute the audit
 
-For the focused read-only supplied-source branch, execute its bounded procedure.
+For the focused read-only supplied-source branch, execute its scoped procedure.
 The following sequence covers broader collection and complete report bundles.
 
 1. Preserve baseline cache, workers, storage, active settings, and unsaved work.
@@ -175,7 +177,7 @@ Treat automatic redaction as a safeguard requiring review, not proof that nothin
 Run `node scripts/audit.mjs --help` for the implemented commands and arguments.
 The CLI supports public HTTP/static collection, imports, validation, and report generation.
 `rules --ids AFF-SEM-002,AFF-FORM-004` returns only full selected rules and linked
-owner requirements as JSON. `inspect-source --input FILE` returns a bounded,
+owner requirements as JSON. `inspect-source --input FILE` returns a complete,
 read-only field inventory with source labels and declared ARIA names. Both use
 stdout and make no target requests or file changes. These views supplement the
 report; they do not establish complete coverage or browser task success.

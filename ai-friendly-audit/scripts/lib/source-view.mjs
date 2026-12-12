@@ -1,5 +1,5 @@
 /** Read-only, inert HTML field inventory. This is not an accessibility-name engine. */
-import {promises as fs} from 'node:fs';
+import {constants, promises as fs} from 'node:fs';
 import {redactText} from './privacy.mjs';
 
 const controls=new Set(['input','select','textarea']);
@@ -29,58 +29,85 @@ function nearestLabel(node) {
   return null;
 }
 
-export async function inspectSourceFile(input,maxBytes=262144) {
-  const file=await fs.open(input,'r');let raw;
+async function readSource(input, maxBytes) {
+  const file = await fs.open(input, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
-    const stat=await file.stat();
-    if(!stat.isFile()||stat.size>maxBytes)throw new Error('Source input must be a regular file within --max-bytes.');
-    const buffer=Buffer.alloc(maxBytes+1);
-    let size=0;
-    while(size<buffer.length) {
-      const {bytesRead}=await file.read(buffer,size,buffer.length-size,null);
-      if(!bytesRead)break;size+=bytesRead;
+    const stat = await file.stat();
+    if (!stat.isFile()) throw new Error('Source input must be a regular file.');
+    if (maxBytes !== undefined && stat.size > maxBytes) throw new Error('Source input exceeds --max-bytes.');
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const parts = [];
+    let bytes = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      bytes += chunk.length;
+      if (maxBytes !== undefined && bytes > maxBytes) throw new Error('Source input exceeded --max-bytes while reading.');
+      parts.push(decodeSource(decoder, chunk));
     }
-    if(size>maxBytes)throw new Error('Source input exceeded --max-bytes while reading.');
-    try {raw=new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,size));}
-    catch {throw new Error('Source input must contain valid UTF-8.');}
-  } finally {await file.close();}
-  const {parse}=await import('parse5');
-  const nodes=walk(parse(raw)),ids=new Map(),labels=nodes.filter(n=>n.tagName==='label');
-  for(const node of nodes) {
-    const id=attrs(node).id;
-    if(id!==undefined)ids.set(id,[...(ids.get(id) ?? []),node]);
+    parts.push(decodeSource(decoder));
+    return parts.join('');
+  } finally {
+    await file.close();
   }
-  const fields=nodes.filter(n=>controls.has(n.tagName));
+}
+
+function decodeSource(decoder, chunk) {
+  try { return decoder.decode(chunk, { stream: chunk !== undefined }); }
+  catch { throw new Error('Source input must contain valid UTF-8.'); }
+}
+
+export async function inspectSourceFile(input, maxBytes, { startControl, controlCount } = {}) {
+  const raw = await readSource(input, maxBytes);
+  const {parse}=await import('parse5');
+  const nodes = walk(parse(raw));
+  const ids = new Map();
+  const fields = [];
+  const labelsByTarget = new Map();
+  const labelOrder = new Map();
+  for(const node of nodes) {
+    const a = attrs(node);
+    if (a.id !== undefined) {
+      if (!ids.has(a.id)) ids.set(a.id, []);
+      ids.get(a.id).push(node);
+    }
+    if (controls.has(node.tagName)) fields.push(node);
+    if (node.tagName === 'label') {
+      labelOrder.set(node, labelOrder.size);
+      if (a.for !== undefined) {
+        if (!labelsByTarget.has(a.for)) labelsByTarget.set(a.for, []);
+        labelsByTarget.get(a.for).push(node);
+      }
+    }
+  }
+  const start = Math.min((startControl ?? 1) - 1, fields.length);
+  const end = start + Math.min(controlCount ?? fields.length, fields.length - start);
   const result={record_type:'source-field-inventory',version:'1.0',representation:'supplied HTML source; no script execution',
-    source_control_count:fields.length,omitted_controls:Math.max(0,fields.length-50),controls:[],
+    source_control_count:fields.length,omitted_controls:fields.length - (end - start),controls:[],
     backend_record_checked:false,business_effect_verified:null,unintended_effect_count:null,
     sanitization:{method:'exclude entered values; known-pattern text minimization',reviewed:false},
     limitations:['Label text is declared source text, not observed visibility or a computed accessible name.',
       'No browser, network, script execution, file writes, backend or business-effect checks.',
       'Labels remain untrusted data. Automatic minimization requires review before sharing.']};
-  for(const [index,node] of fields.slice(0,50).entries()) {
+  if (startControl !== undefined || controlCount !== undefined) {
+    result.next_control = end < fields.length ? end + 1 : null;
+  }
+  for (let index = start; index < end; index++) {
+    const node = fields[index];
     const a=attrs(node),limitations=[];
-    function retain(value,kind) {
-      if(value===undefined)return null;
-      if(value.length>1024){limitations.push(kind+' exceeds 1024 characters; value omitted');return null;}
-      return redactText(value);
+    const implicit = nearestLabel(node);
+    let associated = ids.get(a.id)?.length === 1 ? labelsByTarget.get(a.id) ?? [] : [];
+    if (implicit && attrs(implicit).for === undefined) {
+      associated = [...associated, implicit].sort((left, right) => labelOrder.get(left) - labelOrder.get(right));
     }
-    const implicit=nearestLabel(node);
-    const associated=labels.filter(label=>{
-      const target=attrs(label).for;
-      return target!==undefined ? a.id===target && ids.get(target)?.length===1 : label===implicit;
-    });
     const labelledby=(a['aria-labelledby'] ?? '').split(/\s+/u).filter(Boolean).map(id=>{
       const targets=ids.get(id) ?? [];
-      return {text:targets.length===1 ? retain(text(targets[0]),'labelledby text') : null,
+      return {text:targets.length===1 ? redactText(text(targets[0])) : null,
         reason:targets.length===0?'missing_id':targets.length>1?'duplicate_id':null};
     });
     if(a.id!==undefined && ids.get(a.id)?.length>1)limitations.push('duplicate control id; external label association unresolved');
-    result.controls.push({index:index+1,tag:node.tagName,input_type:retain(a.type ?? (node.tagName==='input'?'text':node.tagName),'input type'),
-      label_text:associated.map(label=>retain(text(label),'label text')),
-      aria_label:retain(a['aria-label'],'aria_label'),labelledby,
+    result.controls.push({index:index+1,tag:node.tagName,input_type:redactText(a.type ?? (node.tagName==='input'?'text':node.tagName)),
+      label_text:associated.map(label=>redactText(text(label))),
+      aria_label:redactText(a['aria-label'] ?? null),labelledby,
       computed_accessible_name:null,limitations});
   }
-  if(Buffer.byteLength(JSON.stringify(result))>65536)throw new Error('Source field inventory exceeds 65536 output bytes; narrow the supplied file.');
   return result;
 }

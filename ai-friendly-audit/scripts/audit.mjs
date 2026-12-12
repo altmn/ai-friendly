@@ -12,19 +12,20 @@ import { redactText, sanitizeData } from './lib/privacy.mjs';
 import { validateTarget } from './lib/http.mjs';
 import { inspectSourceFile } from './lib/source-view.mjs';
 
-const HELP = `AI-friendly audit CLI 1.0.0
+const HELP = `AI-friendly audit CLI 1.1.0
 
 Commands:
   capabilities [--out DIR]
   init --url URL --out DIR
   collect --url URL --out DIR [--allow-origin ORIGIN ...]
-          [--max-bytes 2000000] [--timeout-ms 20000] [--max-requests 5]
+          [--max-bytes BYTES] [--timeout-ms 20000] [--max-requests 5]
           [--allow-localhost-fixture]
   import --input AUDIT_JSON --out DIR
   validate --input FILE_OR_DIR [--schema NAME]
   report --input FILE_OR_DIR --out DIR
   rules [--format json|markdown] [--ids AFF-SEM-002,AFF-FORM-004]
-  inspect-source --input HTML_FILE [--max-bytes 262144]
+  inspect-source --input HTML_FILE [--max-bytes BYTES]
+                 [--start-control INDEX] [--control-count COUNT]
 
 Write commands refuse existing outputs unless --overwrite is supplied.
 collect fetches one explicit public document and allowed-origin redirects. It
@@ -34,11 +35,12 @@ their evidence controlled_fixture; it never enables private network access.
 import accepts the complete canonical audit.json contract, not raw HAR/profile
 exports. Referenced files are not copied and no prior observation is rerun.
 rules --ids prints full selected rule records and their linked owners as JSON;
-it is a partial selection, not a complete catalog. inspect-source prints a
-bounded source-field-inventory JSON to stdout: labels and declared ARIA names,
+it is a partial selection, not a complete catalog. inspect-source prints
+source-field-inventory JSON to stdout: labels and declared ARIA names,
 never entered values or computed browser names. It reads UTF-8 only, executes
-no page code, accesses no network and writes no files. Output is capped at
-65536 bytes; at most 50 controls and 1024 characters per name are retained.
+no page code, accesses no network and writes no files. Select a range of controls
+with --start-control (one-based) and --control-count when viewing large inventories.
+Both collect and inspect-source apply a byte budget only when --max-bytes is supplied.
 
 Node >=22.15.0 <25. Validated commands require pinned AJV dependencies; collect
 also requires parse5. Install locally with npm ci --ignore-scripts. No browser
@@ -50,7 +52,7 @@ partial collection with no usable response (a limitations report is retained).
 function parseArgs(argv) {
   const command = argv.shift() ?? 'help'; const options = { origins: [] };
   const booleans = new Set(['overwrite', 'allow-localhost-fixture']);
-  const valued = new Set(['url', 'out', 'input', 'allow-origin', 'max-bytes', 'timeout-ms', 'max-requests', 'schema', 'format', 'ids']);
+  const valued = new Set(['url', 'out', 'input', 'allow-origin', 'max-bytes', 'timeout-ms', 'max-requests', 'schema', 'format', 'ids', 'start-control', 'control-count']);
   const seen = new Set();
   while (argv.length) {
     const flag = argv.shift();
@@ -67,7 +69,8 @@ function parseArgs(argv) {
   const permitted = {
     capabilities: ['out', 'overwrite'], init: ['url', 'out', 'overwrite'],
     collect: ['url', 'out', 'allow-origin', 'max-bytes', 'timeout-ms', 'max-requests', 'allow-localhost-fixture', 'overwrite'],
-    import: ['input', 'out', 'overwrite'], validate: ['input', 'schema'], report: ['input', 'out', 'overwrite'], rules: ['format','ids'], 'inspect-source':['input','max-bytes'], help: []
+    import: ['input', 'out', 'overwrite'], validate: ['input', 'schema'], report: ['input', 'out', 'overwrite'], rules: ['format','ids'],
+    'inspect-source': ['input', 'max-bytes', 'start-control', 'control-count'], help: []
   };
   if (!Object.hasOwn(permitted, command)) throw new Error('Unknown command. Use --help for supported commands.');
   for (const key of seen) if (!permitted[command].includes(key)) throw new Error(`--${key} does not apply to ${command}.`);
@@ -79,6 +82,15 @@ function boundedInteger(value, fallback, minimum, maximum, name) {
   if (value === undefined) return fallback;
   if (!/^\d+$/.test(value)) throw new Error(`${name} must be an integer.`);
   const result = Number(value); if (result < minimum || result > maximum) throw new Error(`${name} must be between ${minimum} and ${maximum}.`);
+  return result;
+}
+
+function optionalPositiveInteger(value, name) {
+  if (value === undefined) return undefined;
+  const result = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(result) || result < 1) {
+    throw new Error(`${name} must be a positive safe integer.`);
+  }
   return result;
 }
 
@@ -94,7 +106,7 @@ function collectionOptions(options) {
   validateTarget(url.href, { allowOrigins: new Set(origins), allowLocalhostFixture: fixture });
   return {
     allowOrigins: [...new Set(origins)], fixture,
-    maxBytes: boundedInteger(options['max-bytes'], 2_000_000, 1024, 5_000_000, '--max-bytes'),
+    maxBytes: optionalPositiveInteger(options['max-bytes'], '--max-bytes'),
     timeoutMs: boundedInteger(options['timeout-ms'], 20_000, 100, 30_000, '--timeout-ms'),
     maxRequests: boundedInteger(options['max-requests'], 5, 1, 10, '--max-requests')
   };
@@ -169,8 +181,12 @@ export async function main(argv = process.argv.slice(2)) {
     return 0;
   }
   if(command==='inspect-source') {
-    const result=await inspectSourceFile(required(options,'input'),boundedInteger(options['max-bytes'],262144,1024,2_000_000,'--max-bytes'));
-    process.stdout.write(`${JSON.stringify(result)}\n`);return 0;
+    const result = await inspectSourceFile(required(options, 'input'), optionalPositiveInteger(options['max-bytes'], '--max-bytes'), {
+      startControl: optionalPositiveInteger(options['start-control'], '--start-control'),
+      controlCount: optionalPositiveInteger(options['control-count'], '--control-count')
+    });
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+    return 0;
   }
   if (command === 'capabilities') {
     const capabilities = await detectCapabilities();

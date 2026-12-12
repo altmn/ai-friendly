@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "root_directory": "ai-friendly-audit",
   "files": [
     {
@@ -14,8 +14,8 @@
     },
     {
       "path": "ai-friendly-audit/SKILL.md",
-      "bytes": 12953,
-      "sha256": "bdf2f928eaa2f1f70d6c5a15de4b436da26f08652611c850f5626981f470ba9f"
+      "bytes": 13106,
+      "sha256": "02d6cec99d74857758609197ad1951b5fdee19e77fe39a3c9e8ce0aa3428febc"
     },
     {
       "path": "ai-friendly-audit/agents/openai.yaml",
@@ -29,8 +29,8 @@
     },
     {
       "path": "ai-friendly-audit/assets/module.json",
-      "bytes": 5319,
-      "sha256": "ac45800702f9a81863f73451bd7d0b1c6a90c87eaab170734ae6fe20e8a6bd49"
+      "bytes": 5274,
+      "sha256": "0b05e6ca058b6dbfca9f362c13cb68f536edda87894aab84665be1db16256523"
     },
     {
       "path": "ai-friendly-audit/assets/report-template.md",
@@ -54,8 +54,8 @@
     },
     {
       "path": "ai-friendly-audit/assets/schemas/common.schema.json",
-      "bytes": 20126,
-      "sha256": "e41db51e396809fc00598666ac79e7363f4a100121e3b1aa8bd587382edf9a1c"
+      "bytes": 20095,
+      "sha256": "3a8be500cbe88a60ba07aa840d80d5f26e06023c3fb9b68e18ba57cf215584a2"
     },
     {
       "path": "ai-friendly-audit/assets/schemas/compatibility-test.schema.json",
@@ -110,12 +110,12 @@
     {
       "path": "ai-friendly-audit/package-lock.json",
       "bytes": 4187,
-      "sha256": "599cb643d6359604b466d1efde1fd5efa7695b798e1ee0d73a23045e0332012f"
+      "sha256": "0c3d05f267c498cbdca6fda640319256c9768377dfb836166e34b779b3bfdf55"
     },
     {
       "path": "ai-friendly-audit/package.json",
       "bytes": 626,
-      "sha256": "45aa9eed5bf117b1459452242b9779973815413dc0c3cc9b073ef24787cb4afe"
+      "sha256": "c855867c477d11ca0e08f0a95c809bce6277aade535c5e935dc580784a96ff37"
     },
     {
       "path": "ai-friendly-audit/references/ai-friendly-audit-frontend.md",
@@ -139,8 +139,8 @@
     },
     {
       "path": "ai-friendly-audit/references/evidence-and-reporting.md",
-      "bytes": 14746,
-      "sha256": "991780505b5e153beaff18765098e0b4cf6f3a5661829a621372d6e2d8504a96"
+      "bytes": 14797,
+      "sha256": "4902136e2d9b4fee47e3d0e563b8104dcc86ba8f2387c157b8c09432ac22e3d1"
     },
     {
       "path": "ai-friendly-audit/references/evidence-contract.md",
@@ -164,13 +164,13 @@
     },
     {
       "path": "ai-friendly-audit/references/source-review.md",
-      "bytes": 4723,
-      "sha256": "af8448517a37eaa6a6da9ec31dfec3c6fea694abab7331c84aba088f021aa3c6"
+      "bytes": 4773,
+      "sha256": "2fdc3fd47d8a58aed624773cb1ac0f7b38b59e871236dc9b689b739917e9e0b1"
     },
     {
       "path": "ai-friendly-audit/references/supplied-source.md",
-      "bytes": 5400,
-      "sha256": "daf133cfa1b2566ccde6387fb449994b7a92160a8a7c9f7a30f3cf733d3f2a3e"
+      "bytes": 5503,
+      "sha256": "6810ca9810e9328ff98df76074b4fb2733db6e6fda2c9cc13550b4805e2ed0ed"
     },
     {
       "path": "ai-friendly-audit/references/transaction-observability.md",
@@ -179,33 +179,33 @@
     },
     {
       "path": "ai-friendly-audit/scripts/audit.mjs",
-      "bytes": 14950,
-      "sha256": "16ecb2f2d8931046a62f666fb18b6d73587968f1a2f849f17d0c10d51ceb78b8"
+      "bytes": 15636,
+      "sha256": "85fd7b87c88662de39842b88794bd8f8af210f6552b98519a6c241036579bb71"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/collect.mjs",
-      "bytes": 13654,
-      "sha256": "e33e405f3ec0c2517007e80e9d442e60f625a32426e369085fb517ae4aeb29b4"
+      "bytes": 13601,
+      "sha256": "2645a3f1d53225f97c949522f70a5061d106afabe73c65559e566651495a2ad6"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/http.mjs",
-      "bytes": 12347,
-      "sha256": "ad03e323ee6ab7e1865875df2d73cb0c7dba4f38ad2c4d2a0cc19a8456cbe4a1"
+      "bytes": 12909,
+      "sha256": "709eaaa52de992de755abffb553cea4e67eba1eff34e9943ae4d7cf9585b4798"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/io.mjs",
-      "bytes": 5881,
-      "sha256": "a98f606f3a53cd7640d17f14ab020cbece05629502d8594566e810f3cb9ace86"
+      "bytes": 6638,
+      "sha256": "601359529b15c4504618dfc4ab7651f4c03cebab67f75f83aa8a2668cd0f3a85"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/model.mjs",
-      "bytes": 9798,
-      "sha256": "5f1e8e76f89d2fa9cfc8ab8064a2db6dd528dff5b7804092bf98ad388fde7c47"
+      "bytes": 9889,
+      "sha256": "c4bff176a73782b5592a78042d49e65bddbb67a02c996ba9835ba461ca4117e0"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/privacy.mjs",
-      "bytes": 4594,
-      "sha256": "6b3b5fc5410485594256d6797bf1af615f9b7f8570c8943e5343d58684982e91"
+      "bytes": 4612,
+      "sha256": "de413ce2a690ce008aba7193d68e08e573591f86b2e7b1afd61fea88f92f9659"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/render-rules.mjs",
@@ -219,8 +219,8 @@
     },
     {
       "path": "ai-friendly-audit/scripts/lib/source-view.mjs",
-      "bytes": 4453,
-      "sha256": "19993df0d1d5d15f5a8ca81cda7fb2367dbbe0cabee0dc837d9f34afd61ce982"
+      "bytes": 5217,
+      "sha256": "66138dd145af8949080769382a5ba3247cda28e76eb80df7deaad0779d73873d"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/validation.mjs",
