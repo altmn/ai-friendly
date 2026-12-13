@@ -205,7 +205,7 @@ test('a route cannot count as assessed by reusing another route’s evidence', a
   audit.scope.planned_routes.push(otherRoute);
   audit.scope.coverage_inventory.items.push(scopeItem('route', otherRoute, 'evidence-response'));
   const errors = await validateAudit(audit, { catalog });
-  assert(errors.some((error) => error.includes(otherRoute)));
+  assert(errors.some((error) => error === `Audit completeness: route ${otherRoute} lacks evidence for that route.`));
   assert.equal(reportTitle(audit), '# AI-friendly audit coverage record');
 });
 
