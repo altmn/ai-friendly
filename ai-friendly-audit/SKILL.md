@@ -13,13 +13,11 @@ Require neither a repository nor backend access.
 ## Route the request
 
 Dispatch v1 to module `ai-friendly-audit-frontend` in [assets/module.json](assets/module.json).
-For a focused read-only supplied-source response (including requests forbidding
-report-file creation), read [the scoped source workflow](references/supplied-source.md)
-and complete that branch. It contains the source-mode preflight and reporting
-steps; do not also load browser workflows or the whole catalog for that branch.
-The trust, privacy, action and unknown-effect invariants below still apply.
-Read [the frontend workflow](references/ai-friendly-audit-frontend.md) before live
-collection or a complete canonical report bundle.
+For a focused question about supplied source or an instruction to inspect only
+supplied HTML, use [the scoped source workflow](references/supplied-source.md).
+For live collection or a broader frontend audit, use [the frontend workflow](references/ai-friendly-audit-frontend.md).
+A request for chat-only delivery changes the output format. Apply the same
+coverage and evidence requirements to the requested work.
 For canonical check IDs, select full applicable records from
 [the canonical rule catalog](assets/rules/frontend-v1.json), preferably through
 `rules --ids` below. Its generated human view contains the same rule procedures;
@@ -38,8 +36,9 @@ Keep website implementation changes outside this audit unless separately request
 
 For information sites, start with facts, qualifications, locale, freshness, and discovery.
 For transactional sites, start with semantics, review boundaries, feedback, and recovery.
-For mixed sites, sample both.
-Infer the three highest-value starting tasks if the user did not specify tasks.
+For mixed sites, inventory both kinds of work within the requested scope.
+If the user did not list tasks, start with the highest-value tasks and add
+remaining in-scope tasks found during discovery.
 Name a review-stage task accurately: reaching review does not complete a purchase.
 
 ## Establish the run
@@ -50,17 +49,63 @@ Use `unknown` when intent or effective settings cannot be observed.
 Record host, actual tested agent, model/version or `not_exposed`, execution location, and adapter.
 Do not infer cloud/local execution, session availability, or tool support from a product name.
 
-Use these starting budgets unless the task supplies others:
+### Track coverage
 
-- At most 20 routes, 60 states, 5 journeys, and 45 minutes.
-- At most 2 independently controlled pages; one controlling agent per tab/session.
-- At most 2 focused rechecks of a suspected finding.
-- Bounded request counts and operation timeouts. Apply byte or artifact size
-  budgets only when specified by the user or imposed by the available host.
-  Continue through readable content in batches and record any unread range.
+Record the requested scope before choosing a method. Inventory the in-scope
+routes, states, tasks, checks, and supplied files as applicable. Keep the scope,
+inventory, user-authorized exclusions, and order of execution distinct. Add
+in-scope items found later. A capability failure, file size, or agent limit
+cannot remove an item from the requested coverage.
 
-Stop at an exhausted budget with completed evidence preserved and missing coverage listed.
-Use budgets to bound work, not to claim that a sample represents the entire application.
+Work in batches. Start with up to 20 routes, 60 states, 5 journeys, or 45 minutes
+in a batch unless the user sets different limits. Carry outstanding items into
+the next batch and continue within available authority and host limits. Observe
+one controller per tab or session and use at most 2 independently controlled
+pages at once. Start with up to 2 focused rechecks per suspected finding. Apply
+request timeouts and any user or host resource limits. Read large content in
+ranges and verify that the ranges cover each in-scope file or response.
+
+Use a sample only when the user explicitly requests or authorizes one. Deliver
+it as a scoped review with its selection and omissions visible. If access,
+tools, time, or an explicit budget prevent completion, continue independent
+work and keep the original scope. Deliver an incomplete review that leads with
+the known missing items and why they remain open. State when the full inventory
+could not be established. Preserve verified observations with their exact scope
+and withhold any audit-level completion or assurance claim.
+
+### Use available subagents
+
+Use the host's subagents by default when available and the user has not
+prohibited delegation. Assign independent inventory or evidence review and
+split suitable work into distinct authorized batches. Give each subagent exact
+targets, required evidence, and the parent run's action and privacy boundaries.
+Share only the approved information each subagent needs. Keep credentials,
+private exports, and unapproved evidence out of child contexts. Assign only one
+controller to any browser tab or session.
+
+Ask a subagent to independently compare the requested scope with the inventory
+and completed evidence before delivery. Wait for delegated work that can affect
+the result while completing independent checks. Reconcile each returned result
+against source evidence. A started assignment does not count as coverage.
+Retry, reassign, or perform work left by failed or incomplete subagents, and
+keep any remaining gaps in the coverage record. If the host cannot delegate or
+the user prohibits it, carry out the same coverage checks directly.
+
+### Apply this standard when working on a skill
+
+When this skill contributes to an authorized task that creates, modifies, or
+audits another skill, trace its coverage through its entry instructions,
+reachable references, scripts, defaults, templates, validators, and supporting
+documentation. Include shared code or fallback paths that can skip input or
+change a completion claim. Apply the same inventory and delivery checks to the
+agreed scope. When authoring or editing the target, put these requirements in
+its own governing instructions and in any validation or reporting code that
+can claim completion. For an audit-only request, name the gaps and the files
+that own them. Check through the skill's normal entry points that long inputs
+reach their last relevant item. Check that an interrupted or blocked run names
+unread work before its findings and that any machine-readable status agrees
+with its human report. Keep any changes within the specific skill work the
+user authorized.
 
 ## Perform capability preflight
 
@@ -93,8 +138,9 @@ Search results can inform research; they do not prove runtime behavior of the ta
 For live navigation or authenticated evidence, read [authentication and scope](references/authentication-and-scope.md).
 Reuse a usable already-authorized session in the selected browser.
 Verify it from reachable UI; cookie presence alone does not prove authentication.
-When anonymous, complete public coverage and record private-route limitations.
-If the session expires, retain prior evidence and continue available public work.
+When anonymous, continue public work and keep requested private routes open.
+If the session expires, retain prior evidence and record which private items
+remain open before continuing public work.
 Do not export cookies, profiles, credentials, or `storageState`.
 Do not assume a desktop login exists in a cloud browser.
 Keep `observed_anonymously` distinct from `reachable_while_authenticated`.
@@ -120,11 +166,11 @@ The following sequence covers broader collection and complete report bundles.
 1. Preserve baseline cache, workers, storage, active settings, and unsaved work.
 2. Start supported listeners before navigation; record events missed before attachment.
 3. Inventory routes, templates, components, states, and safe task boundaries.
-4. Select representative public/detail and available signed-in states and viewports.
+4. Reconcile the discovered public and authorized signed-in routes, states, and viewports with the requested inventory. Track any coverage still outstanding.
 5. Capture only channels needed for each rule; link observations by state and timestamp.
 6. Run applicable deterministic checks and preserve original tool/version/rule identities.
 7. Run declared tasks using their actual visual, semantic, keyboard, hybrid, or retrieval mode.
-8. Recheck suspected failures within budget; separate observation from cause hypotheses.
+8. Recheck suspected failures within applicable limits and keep unresolved checks open. Separate observation from hypotheses about cause.
 9. Run conditional tool/source checks and label every controlled variation.
 10. Synthesize, validate, report, and clean up.
 
@@ -197,9 +243,17 @@ Retain only approved minimized artifacts in `evidence/`.
 Generate derived reports from the canonical run so counts and references agree.
 When files are unavailable, provide the same sections in chat and say which artifacts were not created.
 
-Report separate goal conclusions, supported strengths, task barriers, fixes, and acceptance tests.
+Before delivery, reconcile the requested inventory with documented evidence,
+including the results of any subagents. Mark a run complete only when the
+inventory is established and each in-scope item has evidence of assessment or
+a justified inapplicable disposition. An assembled bundle or schema-valid
+record alone does not establish completion. See [evidence and reporting](references/evidence-and-reporting.md).
+
+Lead with completion status and outstanding coverage. Report separate goal
+conclusions, supported strengths, task barriers, fixes, and acceptance tests.
 Report planned check-instance coverage and applicable-guide coverage with separate denominators.
-List routes/states/tasks sampled, unavailable channels, safe stops, and remaining owner checks.
+List requested and assessed routes, states, tasks, and files as applicable,
+along with unavailable channels, safe stops, and remaining owner checks.
 Make each advertised product/mode success traceable to an actual trial.
 Do not invent a universal score, universal compatibility, WCAG certification, or whole-site completeness.
 

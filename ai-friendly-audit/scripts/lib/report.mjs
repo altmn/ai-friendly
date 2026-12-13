@@ -1,9 +1,14 @@
 import { markdownText as md } from './privacy.mjs';
-import { calculateCoverage } from './validation.mjs';
+import { assessAuditCompletion, calculateCoverage } from './validation.mjs';
 
 const list = (values) => values.length ? values.map((v) => `- ${md(v)}`).join('\n') : '- None recorded.';
 const severityOrder = { blocker: 0, high: 1, medium: 2, low: 3 };
 function orderedFindings(audit) { return [...audit.findings].sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity] || a.id.localeCompare(b.id)); }
+function coverageNotice(audit, completed) {
+  if (completed) return '**Audit complete for the documented frontend scope.**';
+  if (audit.scope.coverage_inventory?.kind === 'review') return '**Scoped review.** Findings apply to the agreed review scope and the evidence recorded.';
+  return '**Audit incomplete.** The observations below cover only the work recorded as assessed.';
+}
 function table(headers, rows) {
   return [`| ${headers.map(md).join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`, ...rows.map((row) => `| ${row.map(md).join(' | ')} |`)].join('\n');
 }
@@ -34,12 +39,12 @@ function comparisonDetails(comparison) {
     `**Limitations:**\n\n${list(r.limitations)}`;
 }
 
-export function renderRemediation(audit) {
+function remediation(audit, auditComplete) {
   const findings = orderedFindings(audit);
   const confirmed = findings.filter((f) => f.status === 'confirmed');
   const leads = findings.filter((f) => f.status !== 'confirmed');
-  const sections = ['# Frontend remediation plan', `Run: ${md(audit.run.id)}. Checked: ${md(audit.run.completed_at ?? audit.run.started_at)}.`, '## Verified frontend fixes'];
-  if (!confirmed.length) sections.push('No confirmed frontend fix is supported by this run. This does not establish that unsampled or untested behavior is correct.');
+  const sections = ['# Frontend remediation plan', coverageNotice(audit, auditComplete), `Run: ${md(audit.run.id)}. Checked: ${md(audit.run.completed_at ?? audit.run.started_at)}.`, '## Evidence-backed recommendations'];
+  if (!confirmed.length) sections.push('This run recorded no confirmed defect. Check the coverage record for work that remains open.');
   for (const [i, finding] of confirmed.entries()) sections.push(`### ${i + 1}. ${md(finding.title)}\n\nSeverity: ${md(finding.severity)}. Workstream: ${md(finding.workstream)}. Evidence: ${finding.evidence_ids.map(md).join(', ')}.\n\n**Reason:** ${md(finding.impact)}\n\n**Change:** ${md(finding.recommendation)}\n\n**Acceptance evidence:** ${md(finding.verification)}\n\n**Review trigger:** ${md(finding.review_trigger)}\n\n**Source location:** ${md(finding.source_location ?? 'Not established; use component/behavior guidance.')}`);
   sections.push('## Investigation leads');
   sections.push(leads.length ? list(leads.map((f) => `${f.id}: ${f.title}. ${f.observed} Verify: ${f.verification}`)) : 'No separate low-confidence leads are recorded.');
@@ -48,8 +53,8 @@ export function renderRemediation(audit) {
   return `${sections.join('\n\n')}\n`;
 }
 
-export function renderOwners(audit) {
-  const sections = ['# Owner-verification register', 'These are requests for additional evidence, not confirmed server defects. Frontend observations do not establish business correctness, deduplication, authorization enforcement, infrastructure configuration or service parity.'];
+function owners(audit, auditComplete) {
+  const sections = ['# Owner-verification register', coverageNotice(audit, auditComplete), 'These are requests for additional evidence, not confirmed server defects. Frontend observations do not establish business correctness, deduplication, authorization enforcement, infrastructure configuration or service parity.'];
   if (!audit.owner_verification.length) sections.push('No owner items have been recorded. Check applicable guide requirements before treating the audit as complete.');
   for (const item of audit.owner_verification) sections.push(
     `## ${md(item.id)} — ${md(item.unknown_guarantee)}\n\n` +
@@ -66,19 +71,23 @@ export function renderOwners(audit) {
   return `${sections.join('\n\n')}\n`;
 }
 
-export function renderReport(audit) {
+function report(audit, completion) {
   const c = calculateCoverage(audit); const checks = new Map(audit.checks.map((check) => [check.id, check]));
+  const inventory = audit.scope.coverage_inventory;
+  const title = completion.audit_complete ? 'frontend audit' : inventory?.kind === 'review' ? 'scoped frontend review' : 'audit coverage record';
   const sections = [
-    '# AI-friendly frontend audit',
-    `Target: ${md(audit.run.target_url ?? 'supplied evidence')}. Run: ${md(audit.run.id)}.\n\nStatus: ${md(audit.run.status)}; mode: ${md(audit.run.mode)}; context: ${md(audit.run.test_context)}.\n\nStarted: ${md(audit.run.started_at)}. Completed: ${md(audit.run.completed_at ?? 'not completed')}.`,
+    `# AI-friendly ${title}`,
+    coverageNotice(audit, completion.audit_complete),
+    `Target: ${md(audit.run.target_url ?? 'supplied evidence')}. Run: ${md(audit.run.id)}.\n\nMode: ${md(audit.run.mode)}. Context: ${md(audit.run.test_context)}.\n\nStarted: ${md(audit.run.started_at)}. End recorded: ${md(audit.run.completed_at ?? 'not recorded')}.`,
+    ...(completion.audit_complete ? [] : ['## Coverage gaps', list(completion.coverage_gaps)]),
     '## 1. What was demonstrated',
-    'Conclusions apply only to the sampled routes, states, sessions, representations and declared tasks. No universal AI-friendliness score or whole-website transaction certification is produced.',
+    'Conclusions apply to the recorded routes, states, sessions, representations and tasks.',
     table(['Profile', 'Conclusion', 'Evidence and limits'], audit.verdicts.map((v) => [v.profile, v.verdict, `${v.summary} ${v.limitations.join(' ')}`])),
     c.total_trials ? `**Task outcomes:** ${c.successful_trials}/${c.total_trials} recorded journeys met their frontend success conditions without a material incorrect effect. Material-error trials: ${c.material_error_trials}; unresolved trials: ${c.unresolved_trials}. Compatibility records are companions to journeys and are not counted twice.` : '**Task outcomes:** No actual task trials were recorded. No completion rate or product-compatibility result is established.',
     '## 2. Barriers, friction and strengths'
   ];
   const findings = orderedFindings(audit);
-  sections.push(findings.length ? table(['Finding', 'Status', 'Severity / confidence', 'Task impact'], findings.map((f) => [f.id, f.status, `${f.severity} / ${f.confidence}`, `${f.title}. ${f.impact}`])) : 'No evidence-backed defect has been recorded. Untested checks and missing capabilities remain open.');
+  sections.push(findings.length ? table(['Finding', 'Status', 'Severity / confidence', 'Task impact'], findings.map((f) => [f.id, f.status, `${f.severity} / ${f.confidence}`, `${f.title}. ${f.impact}`])) : 'No finding records were included. Check the coverage and atomic check outcomes below.');
   const passed = audit.checks.filter((check) => check.outcome === 'passed');
   sections.push('### Supported strengths');
   const adapted = audit.checks.filter(c => c.evidence_variant);
@@ -91,7 +100,7 @@ export function renderReport(audit) {
     `**Evidence:** ${f.evidence_ids.map(md).join(', ')}. Checks: ${f.check_ids.map((id) => `${md(id)} (${md(checks.get(id)?.outcome ?? 'unresolved')})`).join(', ')}.\n\n` +
     `**Remedy:** ${md(f.recommendation)}\n\n**Acceptance:** ${md(f.verification)}\n\n**Uncertainty:**\n\n${list(f.uncertainty)}`);
   sections.push('## 3. What to change first',
-    findings.some((f) => f.status === 'confirmed') ? 'Apply the verified fixes in remediation-plan.md, ordered by observed task impact and severity. Keep investigation leads separate from confirmed defects.' : 'No change is prioritized from missing evidence alone. Complete the highest-value host-driven tasks and the explicitly recorded gaps before making broader site conclusions.',
+    findings.some((f) => f.status === 'confirmed') ? 'See remediation-plan.md for recommendations ordered by observed task impact and severity.' : 'Use the coverage gaps to identify the remaining work.',
     '## 4. Scope and conditions',
     table(['Condition', 'Recorded value'], [
       ['Allowed origins', audit.scope.allowed_origins.join(', ')], ['Planned routes', audit.scope.planned_routes.join(', ')], ['Excluded paths', audit.scope.excluded_paths.join(', ') || 'None recorded'],
@@ -101,6 +110,12 @@ export function renderReport(audit) {
       ['Content-use intent', audit.scope.content_use_intent], ['Action boundary', audit.run.action_envelope], ['Collector', `${audit.run.collector.name} ${audit.run.collector.version}; ${audit.run.collector.runtime ?? 'runtime not exposed'}`]
     ]),
     '### Planned tasks', list(audit.scope.priority_tasks),
+    ...(inventory ? [
+      '### Scope inventory',
+      `Basis: ${md(inventory.basis)}. Inventory closed: ${inventory.enumeration_complete}.`,
+      table(['Kind', 'Item', 'Disposition', 'Reason', 'Evidence'], inventory.items.map((item) =>
+        [item.kind, item.identifier, item.disposition, item.reason, item.evidence_ids.join(', ')]))
+    ] : []),
     '### Capability manifest', table(['Capability', 'Status', 'Reason'], Object.entries(audit.capabilities.capabilities).map(([name, cap]) => [name, cap.status, cap.reason])),
     '## 5. Task trials and product compatibility',
     audit.journeys.length ? table(['Journey / trial', 'Actual tested actor', 'Task', 'Outcome', 'Verification'], audit.journeys.map((j) => [`${j.id} / ${j.trial_number}`, `${j.tested_agent.product} ${j.tested_agent.product_version}`, j.task.prompt, `${j.outcome.execution}; goal met: ${j.outcome.goal_conditions_met}`, `frontend only; backend checked: false; business effect: ${j.outcome.business_effect_outcome}`])) : 'No actual agent-product task trial was performed. Documentation, an available tool and a successful HTTP fetch do not establish product compatibility.',
@@ -131,13 +146,26 @@ export function renderReport(audit) {
   return `${sections.join('\n\n')}\n`;
 }
 
+export function renderReport(audit) {
+  return report(audit, assessAuditCompletion(audit));
+}
+
+export function renderRemediation(audit) {
+  return remediation(audit, assessAuditCompletion(audit).audit_complete);
+}
+
+export function renderOwners(audit) {
+  return owners(audit, assessAuditCompletion(audit).audit_complete);
+}
+
 export function deriveOutputs(audit) {
+  const completion = assessAuditCompletion(audit);
   return {
     'audit.json': audit,
-    'audit-report.md': renderReport(audit),
+    'audit-report.md': report(audit, completion),
     'evidence-index.json': { schema_version: audit.schema_version, run_id: audit.run.id, evidence: audit.evidence, retention_notes: ['Retain only minimized, sanitized artifacts explicitly selected for this run.', 'Embedded observations can exist without retained files; artifact_path null means no local artifact is claimed.', 'Private screenshots, raw authenticated logs, profiles and storage exports are excluded from default deliverables.'] },
-    'remediation-plan.md': renderRemediation(audit),
-    'owner-verification.md': renderOwners(audit),
+    'remediation-plan.md': remediation(audit, completion.audit_complete),
+    'owner-verification.md': owners(audit, completion.audit_complete),
     'compatibility-tests.json': { schema_version: audit.schema_version, run_id: audit.run.id, compatibility_tests: audit.compatibility_tests }
   };
 }

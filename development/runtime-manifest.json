@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "root_directory": "ai-friendly-audit",
   "files": [
     {
@@ -14,8 +14,8 @@
     },
     {
       "path": "ai-friendly-audit/SKILL.md",
-      "bytes": 13106,
-      "sha256": "02d6cec99d74857758609197ad1951b5fdee19e77fe39a3c9e8ce0aa3428febc"
+      "bytes": 16603,
+      "sha256": "8a586b5463e4bbea78a9e79c3562630d3a459a306bc273141df5ead91a8500ff"
     },
     {
       "path": "ai-friendly-audit/agents/openai.yaml",
@@ -29,13 +29,13 @@
     },
     {
       "path": "ai-friendly-audit/assets/module.json",
-      "bytes": 5274,
-      "sha256": "0b05e6ca058b6dbfca9f362c13cb68f536edda87894aab84665be1db16256523"
+      "bytes": 5319,
+      "sha256": "61caee013597c93143a44ca62f6ed956e800f228f6a76b3cb1f79120c241b53d"
     },
     {
       "path": "ai-friendly-audit/assets/report-template.md",
-      "bytes": 6803,
-      "sha256": "3144ed1180258b51cc215f82b4d1caba053b72679effd993f08c775033bc4c81"
+      "bytes": 7340,
+      "sha256": "f4cb022df928d5e5e59a35ab56c3bf3a38720f57942d4fa1cca79e9291da942a"
     },
     {
       "path": "ai-friendly-audit/assets/rules/frontend-v1.json",
@@ -84,8 +84,8 @@
     },
     {
       "path": "ai-friendly-audit/assets/schemas/guide-coverage.schema.json",
-      "bytes": 1726,
-      "sha256": "7cb7538c913ffef7db503024ec763494562e282ade88b4927dba9295b06ad38e"
+      "bytes": 1919,
+      "sha256": "a4b0c6b15df823de13dff10e0778c9bc87bacde80b8475a9301fe05964115e07"
     },
     {
       "path": "ai-friendly-audit/assets/schemas/journey.schema.json",
@@ -99,8 +99,8 @@
     },
     {
       "path": "ai-friendly-audit/assets/schemas/report.schema.json",
-      "bytes": 18169,
-      "sha256": "df2f038f6c619a5c4062f242677ef00ddb371020bf856bc0c4f2fb94d1485340"
+      "bytes": 21477,
+      "sha256": "8f8bc6b083ac051fbc17328dbc1a6b272462af6494b23975a5f5fff55b81ca74"
     },
     {
       "path": "ai-friendly-audit/assets/schemas/rule-catalog.schema.json",
@@ -110,17 +110,17 @@
     {
       "path": "ai-friendly-audit/package-lock.json",
       "bytes": 4187,
-      "sha256": "0c3d05f267c498cbdca6fda640319256c9768377dfb836166e34b779b3bfdf55"
+      "sha256": "fa20bb6d8340002db6731a2ed67f8a812afddf8169e94b401b5721a1ea453b18"
     },
     {
       "path": "ai-friendly-audit/package.json",
       "bytes": 626,
-      "sha256": "c855867c477d11ca0e08f0a95c809bce6277aade535c5e935dc580784a96ff37"
+      "sha256": "4f5e144df5c49441e8cbdc4eaf4fb34764548e2f39f7939a3d046f64fa18a18e"
     },
     {
       "path": "ai-friendly-audit/references/ai-friendly-audit-frontend.md",
-      "bytes": 12316,
-      "sha256": "b030eab26e46a949263d06541e9f18abbe26c3bfce58601234f2c93982f084e7"
+      "bytes": 13403,
+      "sha256": "e03b3bdddaf9ca8fdb479517daf7805c0fc343486c37ae2439c0ce04e0824b09"
     },
     {
       "path": "ai-friendly-audit/references/authentication-and-scope.md",
@@ -129,18 +129,18 @@
     },
     {
       "path": "ai-friendly-audit/references/browser-adapters.md",
-      "bytes": 11056,
-      "sha256": "6646f0dce1b70226f32e94c784268e670efdbf3e58f43902a0f4cd9248b715df"
+      "bytes": 11032,
+      "sha256": "99328635325a35f8d4bf208484e898d34a321c46757a677dc8a896580ce6db9f"
     },
     {
       "path": "ai-friendly-audit/references/degraded-environments.md",
-      "bytes": 6316,
-      "sha256": "eb864462a3a5cb236b3bcb747a02a25a3c27660a9af02793a3fb064c5ba10d0b"
+      "bytes": 6917,
+      "sha256": "4c9163fcd918fc5532d59f813c3791a8bac4ca03fad14827c53c7d3605fbb551"
     },
     {
       "path": "ai-friendly-audit/references/evidence-and-reporting.md",
-      "bytes": 14797,
-      "sha256": "4902136e2d9b4fee47e3d0e563b8104dcc86ba8f2387c157b8c09432ac22e3d1"
+      "bytes": 17352,
+      "sha256": "9975868edb228c00cb4baa41b55dcecb3fe800151ef4750517870d2d185600b9"
     },
     {
       "path": "ai-friendly-audit/references/evidence-contract.md",
@@ -154,8 +154,8 @@
     },
     {
       "path": "ai-friendly-audit/references/platform-compatibility.md",
-      "bytes": 7428,
-      "sha256": "c58d4d67f098cab223e7d2f316637fc49ff626735accd9cac3d4f803b7b82c3b"
+      "bytes": 7526,
+      "sha256": "3dcd517ff1fbcbd3a4a4da91e80978120b1c1227da1ad23c4ec1afc8f0b0523c"
     },
     {
       "path": "ai-friendly-audit/references/retrieval-and-policy.md",
@@ -164,13 +164,13 @@
     },
     {
       "path": "ai-friendly-audit/references/source-review.md",
-      "bytes": 4773,
-      "sha256": "2fdc3fd47d8a58aed624773cb1ac0f7b38b59e871236dc9b689b739917e9e0b1"
+      "bytes": 5120,
+      "sha256": "d6a9578a1cda4ec1bf95c12f4766d90e2357748b82ee8363cb11753da9c2c479"
     },
     {
       "path": "ai-friendly-audit/references/supplied-source.md",
-      "bytes": 5503,
-      "sha256": "6810ca9810e9328ff98df76074b4fb2733db6e6fda2c9cc13550b4805e2ed0ed"
+      "bytes": 5901,
+      "sha256": "87ea585a880a862245b60dcd661d205e335e367bbee343fb31f0038a9f86e50a"
     },
     {
       "path": "ai-friendly-audit/references/transaction-observability.md",
@@ -179,8 +179,8 @@
     },
     {
       "path": "ai-friendly-audit/scripts/audit.mjs",
-      "bytes": 15636,
-      "sha256": "85fd7b87c88662de39842b88794bd8f8af210f6552b98519a6c241036579bb71"
+      "bytes": 16705,
+      "sha256": "e735aea991d0998f4c9d4190f32a8de5eceb578f52e126ba38d4a4ef26d5e547"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/collect.mjs",
@@ -214,8 +214,8 @@
     },
     {
       "path": "ai-friendly-audit/scripts/lib/report.mjs",
-      "bytes": 16257,
-      "sha256": "ecc41554a5d84a9a091d82e60955dd13df01b013b77abe2d8ea58db7c2fb2a5e"
+      "bytes": 17508,
+      "sha256": "1a901c7090b39911b9304edd865af85dac6ab9db7158670645c3c385c85b39e0"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/source-view.mjs",
@@ -224,8 +224,8 @@
     },
     {
       "path": "ai-friendly-audit/scripts/lib/validation.mjs",
-      "bytes": 23934,
-      "sha256": "88e578373a4a2f7998dab029688202a5ff4f7903dbc227cafde599f1d38c090a"
+      "bytes": 31105,
+      "sha256": "45eb1c3daee11cc3c38505832d297dcfc54a6ad0f3018e7974153a4f2de2d606"
     }
   ]
 }

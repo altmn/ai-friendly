@@ -90,7 +90,9 @@ compat['journey_id']=common('id')
 compat['documented_support']=array(common('source'))
 write_schema('compatibility-test',obj(compat))
 
-write_schema('guide-coverage',obj({'checklist_id':string(pattern='^G-A(0[1-9]|1[0-9]|2[0-6])$'),'subject':string(minLength=1),'guide_sections':strs(minItems=1),'applicability':enum('applicable','inapplicable','unknown'),'disposition':enum('frontend_assessed','frontend_partially_assessed','owner_verification_required','mixed','inapplicable','untested','cantTell'),'rule_ids':strs(),'check_ids':ids(),'owner_verification_ids':ids(),'reason':string(minLength=1)}))
+guide_coverage=obj({'checklist_id':string(pattern='^G-A(0[1-9]|1[0-9]|2[0-6])$'),'subject':string(minLength=1),'guide_sections':strs(minItems=1),'applicability':enum('applicable','inapplicable','unknown'),'disposition':enum('frontend_assessed','frontend_partially_assessed','owner_verification_required','mixed','inapplicable','untested','cantTell'),'rule_ids':strs(),'check_ids':ids(),'owner_verification_ids':ids(),'reason':string(minLength=1)})
+guide_coverage['properties']['evidence_ids']=ids()
+write_schema('guide-coverage',guide_coverage)
 owner_schema=obj({'id':common('id'),'guide_sections':strs(minItems=1),'guide_checklist_ids':strs(minItems=1),'applicability':enum('applicable','inapplicable','unknown'),'related_check_ids':ids(),'observed_indicators':strs(),'unknown_guarantee':string(minLength=1),'status':enum('owner_verification_required','owner_evidence_supplied','resolved_by_external_assessment'),'workstream':string(minLength=1),'verification_priority':enum('high','medium','low'),'priority_rationale':string(minLength=1),'requested_evidence':strs(minItems=1),'acceptance_procedure':strs(minItems=1),'review_trigger':string(minLength=1),'external_assessment':nullable(obj({'assessor':string(minLength=1),'checked_on':common('date'),'scope':string(minLength=1),'evidence_ids':ids(minItems=1),'evidence_kind':enum('owner_assertion','inspectable_authoritative_evidence','external_assessment')}))})
 owner_schema['properties']['conditional_exclusion']=obj({'reason':string(minLength=1),'evidence_ids':ids(minItems=1),'adequacy_reviewed':{'const':True}})
 write_schema('owner-verification',owner_schema)
@@ -99,9 +101,29 @@ state=obj({'id':common('id'),'url':string(minLength=1),'origin':string(minLength
 comparison=obj({'id':common('id'),'fact_id':common('id'),'profile':{'const':'public-retrieval'},'material_qualifiers':strs(),'availability':enum('available','unavailable','partial','unknown'),'mismatch_type':enum('none_observed','omitted_fact','omitted_qualifier','value_mismatch','table_relationship_loss','link_loss','truncated','locale_mismatch','stale_representation','unknown'),'observations':array(obj({'state_id':nullable(common('id')),'representation':string(minLength=1),'observed_value':nullable(string()),'captured_at':nullable(common('timestamp')),'evidence_ids':ids()}),minItems=1),'evidence_ids':ids(),'limitations':strs()})
 run=obj({'id':common('id'),'started_at':common('timestamp'),'completed_at':nullable(common('timestamp')),'status':enum('initialized','completed','partial','failed','cancelled'),'mode':enum('full-browser','limited-browser','computer-use','http','supplied-evidence','no-access'),'test_context':common('context'),'collector':common('collector'),'target_url':nullable(string()),'action_envelope':string(minLength=1),'imported_from':nullable(string())},['id','started_at','completed_at','status','mode','test_context','collector','target_url','action_envelope'])
 scope=obj({'allowed_origins':strs(),'excluded_paths':strs(),'planned_routes':strs(),'planned_states':ids(),'priority_tasks':strs(),'session':common('session'),'viewport':common('viewport'),'intended_locale':nullable(string()),'intended_timezone':nullable(string()),'intended_currency':nullable(string()),'effective_locale':nullable(string()),'effective_timezone':nullable(string()),'effective_currency':nullable(string()),'content_use_intent':string(minLength=1),'budgets':common('budgets')})
+coverage_item=obj({
+ 'kind':enum('route','state','task','file','check'), 'identifier':string(minLength=1),
+ 'disposition':enum('assessed','inapplicable','pending','blocked'), 'reason':string(minLength=1), 'evidence_ids':ids()
+})
+scope['properties'].update({
+ 'planned_files':strs(uniqueItems=True),
+ 'coverage_inventory':obj({
+  'kind':enum('audit','review'), 'basis':string(minLength=1),
+  'enumeration_complete':{'type':'boolean'}, 'items':array(coverage_item)
+ })
+})
 coverage=obj({'planned_check_instances':{'type':'integer','minimum':0},'executed_check_instances':{'type':'integer','minimum':0},'check_outcomes':obj({x:{'type':'integer','minimum':0} for x in outcomes}),'planned_state_count':{'type':'integer','minimum':0},'observed_state_count':{'type':'integer','minimum':0},'guide_requirement_count':{'const':26},'applicable_guide_requirements':{'type':'integer','minimum':0,'maximum':26},'frontend_assessed_guide_requirements':{'type':'integer','minimum':0,'maximum':26},'owner_verification_required_count':{'type':'integer','minimum':0},'successful_trials':{'type':'integer','minimum':0},'total_trials':{'type':'integer','minimum':0},'material_error_trials':{'type':'integer','minimum':0},'unresolved_trials':{'type':'integer','minimum':0}})
 verdict=obj({'profile':common('profile'),'verdict':enum('demonstrated_for_tested_scope','usable_with_friction','blocked_for_identified_tasks','observed_material_error','inconclusive','not_assessed','signals_observed','declarations_inspected','unsupported','inapplicable'),'summary':string(minLength=1),'evidence_ids':ids(),'journey_ids':ids(),'limitations':strs()})
 report=obj({'schema_version':common('version'),'run':run,'module':obj({'id':{'const':'ai-friendly-audit-frontend'},'version':{'const':VERSION},'rule_catalog_version':{'const':VERSION}}),'guide':obj({'revision':{'const':'2.0'},'source':string(minLength=1),'checklist_version':{'const':'1.0.0'}}),'goals':array(obj({'profile':common('profile'),'guide_goal':common('guide_goal'),'selected':{'type':'boolean'},'reason':string(minLength=1)}),minItems=1),'scope':scope,'capabilities':ref('capability'),'states':array(state),'evidence':array(ref('evidence')),'checks':array(ref('check')),'findings':array(ref('finding')),'journeys':array(ref('journey')),'representation_comparisons':array(comparison),'compatibility_tests':array(ref('compatibility-test')),'owner_verification':array(ref('owner-verification')),'guide_coverage':array(ref('guide-coverage'),minItems=26,maxItems=26),'coverage':coverage,'verdicts':array(verdict),'limitations':strs()})
+report['allOf']=[{
+ 'if':{'properties':{'run':{'properties':{'status':{'const':'completed'}}}}},
+ 'then':{'properties':{
+  'run':{'properties':{'completed_at':common('timestamp')}},
+  'scope':{'required':['coverage_inventory'],'properties':{'coverage_inventory':{'properties':{
+   'kind':{'const':'audit'},'enumeration_complete':{'const':True},'items':{'minItems':1}
+  }}}}
+ }}
+}]
 write_schema('report',report)
 write_schema('evidence-index',obj({'schema_version':common('version'),'run_id':common('id'),'evidence':array(ref('evidence')),'retention_notes':strs(minItems=1)}))
 write_schema('compatibility-tests',obj({'schema_version':common('version'),'run_id':common('id'),'compatibility_tests':array(ref('compatibility-test'))}))
@@ -116,7 +138,7 @@ module={
  'schemas':{p.name.replace('.schema.json',''):f'assets/schemas/{p.name}' for p in sorted(SCHEMAS.glob('*.schema.json'))},
  'capability_requirements':{'minimum_any_of':['http_retrieval','navigation','screenshots','supplied_evidence'],'full_browser':['navigation','screenshots','rendered_dom','keyboard_input','network_metadata','storage_metadata'],'capability_names':caps},
  'modes':['full-browser','limited-browser','computer-use','http','supplied-evidence','no-access'],
- 'defaults':{'session':'reuse_available','actions':'inspection_and_safe_ui_exploration','fault_injection':'none','priority_tasks':'infer_top_three','budget':{'max_routes':20,'max_states':60,'max_journeys':5,'max_minutes':45,'max_concurrent_pages':2,'finding_recheck_attempts':2,'max_requests':20,'request_timeout_ms':20000},'evidence':{'network_bodies':'targeted_only','storage_values':'excluded_by_default','authentication_export':False,'private_screenshots_in_deliverables':False}},
+ 'defaults':{'session':'reuse_available','actions':'inspection_and_safe_ui_exploration','fault_injection':'none','priority_tasks':'identify_all_in_scope','budget_usage':'execution_batch','budget':{'max_routes':20,'max_states':60,'max_journeys':5,'max_minutes':45,'max_concurrent_pages':2,'finding_recheck_attempts':2,'max_requests':20,'request_timeout_ms':20000},'evidence':{'network_bodies':'targeted_only','storage_values':'excluded_by_default','authentication_export':False,'private_screenshots_in_deliverables':False}},
  'verification_authority':{'layer':'frontend','backend_record_checked':False,'unobserved_business_effect_verified':None,'unobserved_unintended_effect_count':None},
  'runtime':{'node':'>=22.15.0 <25','tested_node_versions':['24.22.3'],'dependencies_optional_for_instructions':True,'schema_engine_required_for_validated_cli':['ajv@8.17.1','ajv-formats@3.0.1'],'html_parser_required_for_collection':'parse5@7.3.0','bundled_collectors':['bounded_public_http','source_field_inventory'],'host_adapter_workflows':['host-browser','devtools','playwright','computer-use','supplied-evidence'],'browser_automation_dependency':None},
  'compatibility_claims':{'skill_host_imports':'not_tested','browser_adapter_trials':'not_tested','cross_product_website_compatibility':'not_tested','actual_trial_evidence_required':True},

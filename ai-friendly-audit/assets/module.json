@@ -121,7 +121,8 @@
     "session": "reuse_available",
     "actions": "inspection_and_safe_ui_exploration",
     "fault_injection": "none",
-    "priority_tasks": "infer_top_three",
+    "priority_tasks": "identify_all_in_scope",
+    "budget_usage": "execution_batch",
     "budget": {
       "max_routes": 20,
       "max_states": 60,

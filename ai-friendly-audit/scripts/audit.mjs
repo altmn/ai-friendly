@@ -5,14 +5,14 @@ import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { PACKAGE_ROOT, ensureOutputDirectory, readAudit, readCatalog, readJson, verifyArtifactPaths, writeFiles } from './lib/io.mjs';
 import { detectCapabilities, newAudit } from './lib/model.mjs';
-import { calculateCoverage, getSchemaEngine, requireValidAudit, schemaErrors } from './lib/validation.mjs';
+import { assessAuditCompletion, calculateCoverage, getSchemaEngine, requireValidAudit, schemaErrors } from './lib/validation.mjs';
 import { performCollection } from './lib/collect.mjs';
 import { deriveOutputs } from './lib/report.mjs';
 import { redactText, sanitizeData } from './lib/privacy.mjs';
 import { validateTarget } from './lib/http.mjs';
 import { inspectSourceFile } from './lib/source-view.mjs';
 
-const HELP = `AI-friendly audit CLI 1.1.0
+const HELP = `AI-friendly audit CLI 1.2.0
 
 Commands:
   capabilities [--out DIR]
@@ -45,8 +45,9 @@ Both collect and inspect-source apply a byte budget only when --max-bytes is sup
 Node >=22.15.0 <25. Validated commands require pinned AJV dependencies; collect
 also requires parse5. Install locally with npm ci --ignore-scripts. No browser
 download, global package installation or build step is required.
-Exit codes: 0 success; 1 invalid input/validation/runtime error; 2 completed
-partial collection with no usable response (a limitations report is retained).
+validate reports record validity and audit completion separately.
+Exit codes: 0 command success; 1 invalid input/validation/runtime error;
+2 collection had no usable response (a coverage record is retained).
 `;
 
 function parseArgs(argv) {
@@ -123,6 +124,15 @@ async function writeAudit(audit, out, overwrite) {
   return directory;
 }
 
+async function readReportSource(input) {
+  const audit = await readAudit(input);
+  if (audit?.run?.status === 'completed' && !Object.hasOwn(audit.scope ?? {}, 'coverage_inventory') && Array.isArray(audit.limitations)) {
+    audit.run.status = 'partial';
+    audit.limitations.push('The source record used a completed status before it recorded a scope inventory. Coverage remains incomplete pending reconciliation.');
+  }
+  return audit;
+}
+
 async function validateInput(input, schema) {
   const stat = await fs.stat(input);
   if (schema) {
@@ -132,7 +142,11 @@ async function validateInput(input, schema) {
     if (errors.length) throw new Error(`Validation failed:\n${errors.slice(0, 40).map((e) => `- ${e}`).join('\n')}`);
     return { schema, valid: true };
   }
-  const audit = await readAudit(input); await requireValidAudit(audit);
+  const audit = await readAudit(input);
+  if (audit?.run?.status === 'completed' && !Object.hasOwn(audit.scope ?? {}, 'coverage_inventory')) {
+    throw new Error('Audit completion requires a scope coverage inventory. Use report or import to recover a legacy record as incomplete, or provide its reconciled inventory.');
+  }
+  await requireValidAudit(audit);
   const directory = stat.isDirectory() ? input : path.dirname(input);
   const errors = await verifyArtifactPaths(audit, directory);
   if (stat.isDirectory()) {
@@ -145,12 +159,12 @@ async function validateInput(input, schema) {
           const actual = await readJson(file);
           errors.push(...(await schemaErrors(actual, name.replace('.json', ''))).map((e) => `${name}: ${e}`));
           if (!isDeepStrictEqual(actual, expected)) errors.push(`${name}: derived data differs from audit.json.`);
-        } else if (await fs.readFile(file, 'utf8') !== expected) errors.push(`${name}: generated text differs from audit.json.`);
+        } else if (await fs.readFile(file, 'utf8') !== expected) errors.push(`${name}: generated text differs from audit.json. Regenerate it with report.`);
       } catch (error) { if (error.code !== 'ENOENT') throw error; errors.push(`${name}: required deliverable is missing.`); }
     }
   }
   if (errors.length) throw new Error(`Run validation failed:\n${errors.slice(0, 40).map((e) => `- ${e}`).join('\n')}`);
-  return { schema: 'report', valid: true, run_id: audit.run.id, coverage: audit.coverage };
+  return { schema: 'report', valid: true, run_id: audit.run.id, ...assessAuditCompletion(audit), coverage: audit.coverage };
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -203,18 +217,18 @@ export async function main(argv = process.argv.slice(2)) {
     validateTarget(url);
     const audit = await newAudit(url);
     const directory = await writeAudit(audit, required(options, 'out'), options.overwrite);
-    process.stdout.write(`Initialized audit contract at ${directory}. No target request was made.\n`); return 0;
+    process.stdout.write(`Initialized scope record at ${directory}. No target request was made.\n`); return 0;
   }
   if (command === 'collect') {
     const config = collectionOptions(options); const out = required(options, 'out');
     const audit = sanitizeData(await performCollection(options.url, config));
     audit.coverage = calculateCoverage(audit);
     const directory = await writeAudit(audit, out, options.overwrite);
-    process.stdout.write(`Partial HTTP inspection written to ${directory}. Checks: ${audit.coverage.executed_check_instances}/${audit.coverage.planned_check_instances}; task trials: ${audit.coverage.total_trials}.\n`);
+    process.stdout.write(`Incomplete coverage record written to ${directory}. Checks: ${audit.coverage.executed_check_instances}/${audit.coverage.planned_check_instances}; task trials: ${audit.coverage.total_trials}.\n`);
     return audit.states.length ? 0 : 2;
   }
   if (command === 'import') {
-    const input = required(options, 'input'); const original = await readAudit(input);
+    const input = required(options, 'input'); const original = await readReportSource(input);
     await requireValidAudit(original);
     const audit = sanitizeData(original);
     audit.run.imported_from = redactText(path.basename(input));
@@ -226,10 +240,11 @@ export async function main(argv = process.argv.slice(2)) {
     }
     audit.coverage = calculateCoverage(audit);
     const directory = await writeAudit(audit, required(options, 'out'), options.overwrite);
-    process.stdout.write(`Canonical report imported to ${directory}. No website was accessed.\n`); return 0;
+    const kind = assessAuditCompletion(audit).audit_complete ? 'Completed audit' : 'Coverage record';
+    process.stdout.write(`${kind} imported to ${directory}. No website was accessed.\n`); return 0;
   }
   if (command === 'report') {
-    const input = required(options, 'input'); const original = await readAudit(input); await requireValidAudit(original);
+    const input = required(options, 'input'); const original = await readReportSource(input); await requireValidAudit(original);
     const inputDirectory = (await fs.stat(input)).isDirectory() ? path.resolve(input) : path.dirname(path.resolve(input));
     const out = required(options, 'out');
     const artifactErrors = await verifyArtifactPaths(original, inputDirectory);
@@ -238,7 +253,8 @@ export async function main(argv = process.argv.slice(2)) {
     const audit = sanitizeData(original); audit.coverage = calculateCoverage(audit);
     if (audit.evidence.some((e, index) => e.artifact_path !== original.evidence[index].artifact_path)) throw new Error('A retained artifact path contains information that would be redacted. Report generation stopped before writing. Use import to produce a minimized copy without external artifact paths, or rename and revalidate the sanitized artifact explicitly.');
     const directory = await writeAudit(audit, out, options.overwrite);
-    process.stdout.write(`Reports generated from canonical data at ${directory}.\n`); return 0;
+    const kind = assessAuditCompletion(audit).audit_complete ? 'Audit report' : 'Coverage record';
+    process.stdout.write(`${kind} generated from canonical data at ${directory}.\n`); return 0;
   }
   throw new Error('Unsupported command.');
 }

@@ -160,7 +160,12 @@ See [native acceptance results](docs/audit/native-acceptance.md), [qualified fol
 
 The optional CLI uses Node.js **>=22.15.0 <25**. Development generators use Python 3.10+. [Direct setup](docs/getting-started.md) explains dependency installation, scope-only initialization, bounded collection, and file/directory validation.
 
-Reports include canonical `audit.json`, a human report, evidence index, remediation plan, owner follow-up, and compatibility records. Missing capabilities leave affected checks untested. Authoritative backend effects remain unknown unless independently established by the owner.
+Outputs include canonical `audit.json`, a human-readable coverage record, an
+evidence index, remediation, owner follow-up, and compatibility records. A
+completed audit requires evidence for the whole agreed frontend scope. When
+work is incomplete, the coverage record lists gaps before findings. Missing
+capabilities leave checks untested, and authoritative backend effects require
+independent owner verification.
 
 | I want to… | Read this |
 | --- | --- |

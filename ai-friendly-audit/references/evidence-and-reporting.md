@@ -88,6 +88,45 @@ A requirement with both completed frontend checks and outstanding owner evidence
 
 ## Coverage and verdicts
 
+Record the agreed scope and inventory before evaluating results. In addition
+to `planned_routes`, `planned_states`, `priority_tasks`, and planned check
+records, set `scope.planned_files` for any file-based work. Use stable, sanitized
+identifiers. Include new in-scope items in both the plan and inventory as they
+are found. Preserve user-authorized exclusions separately with their scope basis.
+
+Record `scope.coverage_inventory` with `kind` of `audit` or `review`, a `basis`
+identifying how the agreed scope was established, an `enumeration_complete`
+flag, and `items`. Each item records its `kind` (`route`, `state`, `task`,
+`file`, or `check`), plan `identifier`, `disposition` (`assessed`, `inapplicable`,
+`pending`, or `blocked`), `reason`, and `evidence_ids`. Use the same identifier
+as the planned item. Close enumeration only when the scope evidence establishes
+the full inventory. Use `review` for a user-authorized sample.
+
+Link assessed routes and states to observations for those same targets. Link
+check items to their outcomes and evidence. For a file or task, use a linked
+evidence record whose `observed_data.coverage_observation` records the same
+`kind` and `identifier` with `complete: true` only after reconciling the data
+read or actions observed against that item. For files use the `source` channel
+and verify all in-scope ranges reached the expected end. A result from another
+file, an excerpt, a truncated capture, or an unfinished delegation leaves the
+item open. Use evidence and an explicit reason to establish inapplicability.
+Inapplicable guide rows need evidence in their `evidence_ids`.
+
+Reserve `run.status: completed` for a closed, reconciled audit inventory with
+evidenced outcomes for the required work. Require a completion time and leave
+unresolved frontend checks or tasks open. Link every failed check to a finding,
+including when one finding groups several affected instances. Keep external owner guarantees
+clearly recorded in their own scope. Frontend-only evidence cannot establish
+those guarantees. A well-formed incomplete record can pass structural
+validation while `audit_complete` remains false.
+
+For incomplete work, deliver a coverage record. Lead with the requested
+scope, gaps and reasons, then show evidence-backed observations and findings.
+The presence of report files or one completed task does not establish audit
+completion. A legacy record that claimed completion without an inventory can
+be regenerated or imported as an incomplete record, with its former status
+documented in the limitations.
+
 Calculate planned and executed frontend check instances from check records. Keep all five outcome counts. Report planned/observed states separately; a state observed without its checks completed is not full coverage. Use the guide's applicable-requirement denominator separately from frontend checks and include unknown/inapplicable counts in prose.
 
 Calculate successful trials only from eligible complete outcomes, with no material error or unauthorized action. Report all attempts, safe stops, material-error trials, unresolved trials, interventions, and recoveries. Do not silently drop unsuccessful trials from a success rate.

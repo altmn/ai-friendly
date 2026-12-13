@@ -73,13 +73,20 @@ A locator's inability to traverse a closed shadow root is a limitation of that r
 
 Record viewport dimensions, scale, scroll, active overlays, motion/color settings, and selected state. Distinguish screenshot observations from DOM facts, computed names, browser AX, and Playwright ARIA snapshots. Pixel evidence cannot establish an accessible name; semantic evidence cannot alone establish visual occlusion or contrast.
 
-For complex surfaces, test the declared mode rather than rejecting the technology. Virtual lists need bounded traversal and an explicit unseen-item limit. Canvas can be usable visually while inaccessible semantically; maintain separate results. Cross-origin frames may support visible interaction without internal DOM access.
+For complex surfaces, test the declared mode. Traverse virtual lists in batches
+and record any unobserved in-scope items as coverage gaps. Track visual and
+semantic access to canvas separately. Cross-origin frames may support visible
+interaction even when internal DOM access is unavailable.
 
 ### Network and console
 
 Observe ordinary navigation and application traffic. Keep request ID, sanitized URL, method, resource type, status, timing, size, failure reason, initiator, and cache/worker attribution where exposed. Never replay captured authenticated requests. Record omitted pre-attachment traffic and unavailable bodies. Tie errors and resource failures to visible task consequences before assigning a defect.
 
-Test the whole sampled journey: homepage reachability does not establish reachable search/details/API subrequests. Keep host network denial distinct from a site 403/429/challenge. Record actual route; do not spoof an agent User-Agent and call it a verified-provider test. WAF rules, identity verification, shared egress policy, and root cause need owner evidence.
+Test every step of the in-scope journey through its authorized boundary. Record
+the actual routes and subrequests for search or detail views as needed. Keep
+host network denial distinct from a site 403/429/challenge. A verified-provider
+test requires that provider's actual client. WAF rules, identity verification,
+shared egress policy, and root cause need owner evidence.
 
 ### Storage and workers
 

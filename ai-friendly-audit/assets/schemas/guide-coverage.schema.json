@@ -62,6 +62,13 @@
     "reason": {
       "type": "string",
       "minLength": 1
+    },
+    "evidence_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "https://ai-friendly-audit.invalid/schemas/common.schema.json#/$defs/id"
+      },
+      "uniqueItems": true
     }
   },
   "required": [

@@ -10,7 +10,7 @@ const empty=JSON.parse(fs.readFileSync(new URL('../fixtures/empty-audit.json',im
 
 function fixture() {
   const a=structuredClone(empty);
-  a.run.mode='limited-browser';a.run.status='completed';a.run.completed_at='2026-11-22T23:01:00Z';
+  a.run.mode='limited-browser';a.run.status='partial';a.run.completed_at='2026-11-22T23:01:00Z';
   a.scope.planned_states=['state-start','state-review'];
   a.states=a.scope.planned_states.map(id=>({id,url:'https://example.com/review',origin:'https://example.com',captured_at:'2026-11-22T23:00:00Z',session_scope:'observed_anonymously',viewport:{width:1280,height:800},representation:'fixture_keyboard_observation',baseline:true,notes:['Synthetic validator fixture; not a live browser result.']}));
   a.capabilities.capabilities.keyboard_input={status:'available',reason:'Synthetic capability declaration for validator tests.'};
