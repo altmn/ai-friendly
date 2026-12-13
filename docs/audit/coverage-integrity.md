@@ -12,9 +12,14 @@ from findings, a scoped review, and incomplete or legacy records at the CLI.
 Legacy browser evidence was regenerated as a valid incomplete record. Its
 original files were preserved.
 
-The scope and report checks ran on Node.js 24.22.3. All 101 Node.js tests and
+The scope and report checks ran on Node.js 24.22.3. All 102 Node.js tests and
 13 offline harness tests passed. The generated schemas and 71-rule view were
 synchronized. Both portable archives built locally.
+
+Release CI flagged a URL substring assertion in a test and exposed an
+intermittent report validation failure when redaction altered a generated ID.
+The test asserts the exact diagnostic. New generated IDs use a single UUID
+token and have a regression covering privacy filtering and report validation.
 
 A staged Codex source review used two synthetic HTML files and one missing
 required file. It led with incomplete coverage, then reported the Tuesday

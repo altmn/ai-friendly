@@ -199,8 +199,8 @@
     },
     {
       "path": "ai-friendly-audit/scripts/lib/model.mjs",
-      "bytes": 9889,
-      "sha256": "c4bff176a73782b5592a78042d49e65bddbb67a02c996ba9835ba461ca4117e0"
+      "bytes": 10061,
+      "sha256": "861334ed8f8bb56f62138dd088e7cc85e40b981d84fc57066d9898b8ebd73c2c"
     },
     {
       "path": "ai-friendly-audit/scripts/lib/privacy.mjs",

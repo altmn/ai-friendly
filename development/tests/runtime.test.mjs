@@ -18,6 +18,7 @@ const { sanitizeData, sanitizeUrl, markdownText } = await mod('privacy');
 const { inspectInitialHtml, requireHtmlParser } = await mod('collect');
 const { validateAudit, calculateCoverage } = await mod('validation');
 const { writeFiles, verifyArtifactPaths } = await mod('io');
+const { newAudit } = await mod('model');
 const { parse } = await requireHtmlParser();
 const work = await fs.mkdtemp(path.join(process.env.AFF_TEST_WORKDIR ?? path.resolve(here, '..'), 'runtime-test-'));
 let server; let origin; let goodAudit;
@@ -81,6 +82,17 @@ test('redaction removes secrets and opaque identifiers before persistence', () =
   assert(!sanitizeUrl('https://example.com/?token=abc').includes('abc'));
   const nested = sanitizeData({ observed_data: { version: 'Bearer NEVER_SAVE_NESTED_VERSION', started_at: 'password=NEVER_SAVE_NESTED_TIMESTAMP', sha256: 'Bearer NEVER_SAVE_NESTED_HASH' } });
   assert(!JSON.stringify(nested).includes('NEVER_SAVE_'), 'Free-form keys cannot bypass redaction.');
+});
+test('generated run and capability IDs remain valid through privacy filtering', async () => {
+  const audit = await newAudit('https://example.com/');
+  const minimized = sanitizeData(audit);
+  assert.match(audit.run.id, /^run-[0-9a-f]{32}$/);
+  assert.match(audit.capabilities.id, /^capabilities-[0-9a-f]{32}$/);
+  assert.equal(minimized.run.id, audit.run.id);
+  assert.equal(minimized.capabilities.id, audit.capabilities.id);
+  const numeric = `run-${'1'.repeat(32)}`;
+  assert.equal(sanitizeData({ id: numeric }).id, numeric);
+  assert.deepEqual(await validateAudit(minimized), []);
 });
 test('untrusted Markdown and active HTML cannot become rendered links or images', () => {
   const escaped = markdownText('![leak](https://evil.invalid/a)<script>alert(1)</script>');

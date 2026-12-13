@@ -8,6 +8,7 @@
   record validity and audit completion separately.
 - Use available subagents by default when permitted. Reconcile their evidence
   before counting delegated work as covered, including when working on a skill.
+- Keep generated run and capability identifiers intact through privacy filtering.
 
 ## 1.1.0 — 2026-12-12
 
