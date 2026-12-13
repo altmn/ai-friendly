@@ -1,10 +1,20 @@
-# AI Friendly Frontend Audit
+# AI Friendly Audit Coverage Record
 
 > Template only. Replace instructions with evidence-backed report content. Do not leave example claims, placeholders, or unsupported success statements in a delivered audit. Derive counts and companion files from the same `audit.json`.
 
+## Coverage status
+
+Lead with the requested scope and whether it was covered. Use the title
+“AI Friendly Frontend Audit” only when the full agreed frontend scope
+reconciles to the coverage inventory and evidence. For a user-authorized
+sample, name the scoped review and its selection. For incomplete work, keep
+the coverage record heading and list unread files or ranges, untested states
+and checks, unresolved requirements, and why they remain open before
+presenting findings. State if enumeration itself was incomplete.
+
 ## 1. What the tested agent could accomplish
 
-Identify the target, checked date, site purpose, sampled tasks, actual agent/product/model, browser/provider/profile, execution location, interaction mode, and session. State the scope of the conclusion immediately.
+Identify the target, checked date, site purpose, assessed tasks, actual agent/product/model, browser/provider/profile, execution location, interaction mode, and session. State the scope of each conclusion.
 
 | Goal/profile | Scoped conclusion | Supporting evidence | Remaining uncertainty |
 | --- | --- | --- | --- |
@@ -51,9 +61,12 @@ Separate access, comprehension, execution, and correctness observations. State `
 
 Use unknown when a representation was unavailable. Record actual extractor identity, truncation/continuation observations, locale/session/version differences, capture times, and freshness limits. Do not promote a local conversion into another client's output.
 
-## 6. Scope, execution, and sampling
+## 6. Scope and execution
 
-Record allowed origins, excluded paths, planned/discovered/sample routes, states, viewports, session availability, requested/effective locale/timezone/currency, tools/versions, budgets, baseline settings, and controlled variations. State any diagnostic assistance in a trial.
+Record allowed origins, authorized exclusions, planned and discovered routes,
+states, files, viewports, session availability, requested and effective locale,
+timezone and currency, tools and versions, budgets, baseline settings, and
+controlled variations. State any diagnostic assistance in a trial.
 
 | Capability | Observed status | Probe/evidence | Limitation |
 | --- | --- | --- | --- |

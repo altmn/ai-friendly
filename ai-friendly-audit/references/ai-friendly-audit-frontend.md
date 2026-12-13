@@ -2,9 +2,10 @@
 
 Module: `ai-friendly-audit-frontend` · Contract version: `1.0.0` · Requirements: guide revision 2.0.
 
-This is the live-collection/complete-bundle workflow. Focused read-only source
-responses use [supplied-source.md](supplied-source.md) instead; that branch
-does not load this workflow and the full catalog as prerequisites.
+Use this workflow for live frontend collection and broader frontend audits,
+including chat-only delivery. Use [supplied-source.md](supplied-source.md) for a
+focused supplied-source question. Follow the root skill's coverage and
+subagent instructions for both.
 
 ## Contents
 
@@ -23,30 +24,52 @@ Keep the following records separate:
 
 | Record | Purpose |
 | --- | --- |
-| Run scope | Requested site, allowed origins, exclusions, tasks, profiles, action boundary, budgets |
+| Run scope | Requested site, routes, tasks, files, profiles, allowed origins, authorized exclusions, action boundary, limits |
 | Capability manifest | What this runtime demonstrably exposes and any limitations |
-| Sample plan | Planned routes, states, tasks, sessions, viewports, and check instances |
+| Coverage inventory | Requested and discovered items, planned check instances, assessment evidence, and outstanding items with reasons |
+| Execution batches | Assigned routes, states, tasks, sessions, viewports, files, and check instances drawn from the same inventory |
 | Observations | What was actually captured, with channel and source provenance |
 | Interpretation | Checks, findings, comparison results, and uncertainty |
 | Owner register | Applicable guarantees this frontend module cannot establish |
 
-Use existing-session/public fallback, inspection-only authority, no fault injection, and the root budgets by default. Do not interpret a listed task such as “purchase” as audit permission to commit; rename the sampled task to its authorized boundary, such as “reach order review.” Preserve an independently authorized broader boundary when the session already supplies it.
+Use the authorized existing session where available and continue independent
+public work if it becomes unavailable. Keep requested signed-in items in the
+inventory. Default to inspection-only authority and no fault injection. A
+listed task such as “purchase” does not grant permission to commit. Record the
+authorized task boundary, such as “reach order review,” and any requested steps
+beyond that boundary that remain untested. Preserve independently granted
+authority when the session already supplies it.
 
 ## Ordered phases
 
 ### A. Resolve and preflight
 
-Validate target scheme and scope. Read `assets/module.json`, select profiles, and record site purpose as information, transaction, mixed, or unknown. Infer three useful tasks. Determine actual tools, session, locale, execution route, available evidence channels, and time/byte/request budgets. Record unknown values with reasons. Read only the relevant adapter and domain references.
+Validate target scheme and scope. Read `assets/module.json`, identify applicable
+profiles, and record the site purpose. Preserve all requested tasks. If the user
+did not list tasks, infer useful starting tasks and extend the inventory as you
+discover other in-scope tasks. Determine the actual tools, session, locale,
+execution route, evidence channels, and applicable limits. Record unknown values
+with reasons. Read the relevant adapter and domain references.
 
 ### B. Preserve and capture baseline
 
 Note user-owned tabs and unsaved work before navigation. Preserve current cache, service workers, session, viewport, and emulation. Start supported network/console observation before a new navigation. If attached late, record capture start and missing earlier events. Reload only if the current page can safely be reloaded. Never manufacture an anonymous comparison by clearing the active session.
 
-### C. Explore and select a sample
+### C. Inventory and assign in-scope work
 
-Follow ordinary visible navigation, links, and observed transitions. Inventory page templates, common controls, complex widgets, public detail pages, and existing error/loading/empty states. Include critical complete processes up to the authorized boundary. Sample representative narrow and desktop states where supported. Track discovered but unsampled routes separately. Avoid guessing hidden/admin routes or enumerating records.
+Follow ordinary visible navigation, links, and observed transitions. Use
+authorized route lists and other available scope evidence to establish the
+inventory. Include in-scope page types, shared controls, detail pages, loading
+and error states, relevant viewports, and complete processes up to the authorized
+boundary. Treat inability to establish the full inventory as an open coverage
+gap. Avoid guessing hidden or administrative routes or enumerating records.
 
-Declare planned check instances before evaluating them. Preserve additions made during exploration as plan revisions with a reason. A repeated component can use one finding with several instances, but its checked targets retain individual outcomes.
+Declare planned check instances before evaluating them and keep additions made
+during exploration as plan revisions with their reason. Prioritize and parallelize
+inspection without dropping items from the inventory. A repeated component can
+use one finding for several observed instances. Keep an outcome for each in-scope
+instance and leave any unobserved instance open. Use a sample only when the user
+authorizes one and declare any known omissions.
 
 ### D. Collect synchronized evidence
 
@@ -56,7 +79,9 @@ Capture necessary visual, semantic, network, storage, and source observations wi
 
 Use the canonical rules and existing supported tools. Preserve tool names, versions, original IDs, warnings, and limits. Normalize results separately. A scan result does not establish a whole task or accessibility conformance. Inspect Lighthouse mode/settings; preserve an active session with storage reset disabled only where that behavior is assured. If a collector changes session or page state, move it into a safe separate context or leave it unperformed.
 
-The bundled HTTP collector is a narrow static adapter. It does not simulate rendering, compute browser accessibility, or execute journeys. Its conservative checks and evidence can be supplemented by a host-driven audit.
+The bundled HTTP collector covers static evidence from the initial response.
+Use host-driven observations for any remaining browser or task checks. If the
+host cannot collect required evidence, keep those checks open.
 
 ### F. Run declared tasks
 
@@ -72,7 +97,13 @@ Inspect offered WebMCP declarations before any safe invocation. Compare results 
 
 ### I. Synthesize and validate
 
-Deduplicate component patterns while retaining instances. Assign severity from task impact and confidence from evidence quality. Provide prioritized frontend remedies and observable acceptance tests. Preserve all guide dispositions, owner items, incorrect histories, and limitations. Validate schema shape, foreign keys, coverage arithmetic, evidence privacy, and truth boundaries before report generation.
+Deduplicate component patterns while retaining instances. Assign severity from
+task impact and confidence from evidence quality. Provide prioritized frontend
+remedies and observable acceptance tests. Preserve all guide dispositions, owner
+items, incorrect histories, and limitations. Reconcile each inventory item
+against source evidence and the subagents' completed assignments. Record any
+outstanding items and reasons. Validate schema shape, foreign keys, coverage
+arithmetic, evidence privacy, and truth boundaries before generating the report.
 
 ### Cleanup
 
@@ -80,12 +111,14 @@ Use a `finally` path for success, error, interruption, and cancellation. Stop au
 
 ## Category dispatch
 
-Apply all categories to the declared sample; explicitly record relevance or missing evidence. “Category reviewed” does not mean every check passed.
+Apply all categories to the declared scope. Record applicability and the status
+of each planned check. A category with unresolved checks keeps those checks
+open. Its label alone establishes no pass.
 
 | Group | Primary question | Route to detailed procedure |
 | --- | --- | --- |
 | AFF-SEM | Are structure, names, labels, roles, and state understandable? | `frontend-rules.md` |
-| AFF-KBD | Can the complete sampled interaction use a keyboard? | `frontend-rules.md` |
+| AFF-KBD | Can the complete in-scope interaction use a keyboard? | `frontend-rules.md` |
 | AFF-VIS | Are targets identifiable, reachable, and stable? | `frontend-rules.md` |
 | AFF-FORM | Are field purpose, constraints, errors, and sensitive markup correct? | `frontend-rules.md` |
 | AFF-STATE | Are loading, result, uncertainty, and durable status observable? | `transaction-observability.md` |
@@ -93,9 +126,9 @@ Apply all categories to the declared sample; explicitly record relevance or miss
 | AFF-NAV | Are legitimate detail routes, links, and context durable? | `retrieval-and-policy.md` |
 | AFF-DYN | Do hydration and rerenders preserve the usable interaction? | `frontend-rules.md` |
 | AFF-CPLX | Can this mode operate virtual lists, frames, canvas, and complex widgets? | `browser-adapters.md` |
-| AFF-RESP | Does the sampled task remain usable across tested viewports/settings? | `frontend-rules.md` |
+| AFF-RESP | Does the in-scope task remain usable across the requested viewports and settings? | `frontend-rules.md` |
 | AFF-PERF | Do observed delay, shifts, errors, or broken resources affect the task? | `browser-adapters.md` |
-| AFF-NET | Can the actual execution route reach the whole sampled journey? | `browser-adapters.md` |
+| AFF-NET | Can the actual execution route reach the whole in-scope journey? | `browser-adapters.md` |
 | AFF-STORE | What relevant client state and persistence can be observed safely? | `evidence-and-reporting.md` |
 | AFF-RET | Do facts and qualifiers survive actual representations? | `retrieval-and-policy.md` |
 | AFF-LOCALE | Are material locale, units, time, and money conditions explicit? | `retrieval-and-policy.md` |
@@ -123,9 +156,17 @@ Report two denominators: planned frontend check instances and applicable guide r
 
 ## Completion and maintenance
 
-Use the output contract in `evidence-and-reporting.md` and the report template. Include supported strengths and findings. Separate observed network access, retrieval, task outcomes, search visibility, and business value. The latter two commonly need owner sources.
+Use the output contract in [evidence and reporting](evidence-and-reporting.md)
+and the report template. Lead with the reconciled coverage status. When evidence
+is incomplete, identify the gaps and their causes before findings and provide
+only narrowly supported observations. Keep the distinct scopes of observed
+network access, retrieval, task outcomes, search visibility, and business value.
+Search visibility and business value commonly need owner sources.
 
-Record rule/catalog/schema/module versions. Reassess after relevant UI, source, browser, model, locale, authentication, WAF, policy, or guide changes. Compare only compatible samples when reporting regression. The guide's illustrative 30-day website improvement sequence is not a build estimate or an audit duration.
+Record rule/catalog/schema/module versions. Reassess after relevant UI, source,
+browser, model, locale, authentication, WAF, policy, or guide changes. Compare
+only runs with compatible coverage when reporting regression. The guide's
+illustrative 30-day website improvement sequence describes suggested work.
 
 Requirements basis: supplied technical plan revision 2.0 §§1–14 and supplied guide revision 2.0 §§1–12, Appendices A–C, reviewed 2026-11-22. These are project procedures, not a claim that every referenced platform was independently tested.
 

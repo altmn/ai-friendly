@@ -269,6 +269,87 @@
         },
         "budgets": {
           "$ref": "https://ai-friendly-audit.invalid/schemas/common.schema.json#/$defs/budgets"
+        },
+        "planned_files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "coverage_inventory": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "audit",
+                "review"
+              ]
+            },
+            "basis": {
+              "type": "string",
+              "minLength": 1
+            },
+            "enumeration_complete": {
+              "type": "boolean"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "route",
+                      "state",
+                      "task",
+                      "file",
+                      "check"
+                    ]
+                  },
+                  "identifier": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "disposition": {
+                    "enum": [
+                      "assessed",
+                      "inapplicable",
+                      "pending",
+                      "blocked"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "https://ai-friendly-audit.invalid/schemas/common.schema.json#/$defs/id"
+                    },
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "kind",
+                  "identifier",
+                  "disposition",
+                  "reason",
+                  "evidence_ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "basis",
+            "enumeration_complete",
+            "items"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -716,5 +797,51 @@
     "verdicts",
     "limitations"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "run": {
+            "properties": {
+              "status": {
+                "const": "completed"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "run": {
+            "properties": {
+              "completed_at": {
+                "$ref": "https://ai-friendly-audit.invalid/schemas/common.schema.json#/$defs/timestamp"
+              }
+            }
+          },
+          "scope": {
+            "required": [
+              "coverage_inventory"
+            ],
+            "properties": {
+              "coverage_inventory": {
+                "properties": {
+                  "kind": {
+                    "const": "audit"
+                  },
+                  "enumeration_complete": {
+                    "const": true
+                  },
+                  "items": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

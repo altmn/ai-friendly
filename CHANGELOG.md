@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 — 2026-12-12
+
+- Require an evidence-backed inventory of the agreed frontend scope before
+  marking an audit complete. List missing coverage before findings.
+- Label an explicitly requested sample as a scoped review. The CLI reports
+  record validity and audit completion separately.
+- Use available subagents by default when permitted. Reconcile their evidence
+  before counting delegated work as covered, including when working on a skill.
+- Keep generated run and capability identifiers intact through privacy filtering.
+
 ## 1.1.0 — 2026-12-12
 
 - Inspect supplied HTML without fixed input, control-count, name-length, or

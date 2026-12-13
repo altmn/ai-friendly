@@ -21,7 +21,11 @@ Record conversation surface and execution location separately. A desktop convers
 
 ## Host packaging checks
 
-Use the host's current official route and verify actual discovery. Do not include host-specific dynamic shell interpolation, hooks, or subagent directives in portable frontmatter. OpenAI interface metadata stays in `agents/openai.yaml` and is not an authorization system.
+Use the host's current official route and verify actual discovery. Keep shell
+interpolation, hooks, and host-specific subagent directives out of portable
+frontmatter. Use available subagents through the host's normal tools under the
+root skill's coverage and delegation instructions. OpenAI interface metadata
+stays in `agents/openai.yaml` and confers no authorization.
 
 | Host family | Check before advertising support |
 | --- | --- |

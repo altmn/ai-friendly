@@ -20,6 +20,11 @@ export const CHECKLIST_SUBJECTS = [
   'Success, interruption, incorrect and unresolved distinguished', 'Owners and checked dates for documentation and tests'
 ];
 
+function generatedId(prefix) {
+  // Keep the UUID as one token so numeric groups cannot look like sensitive numbers.
+  return `${prefix}-${randomUUID().replaceAll('-', '')}`;
+}
+
 export async function detectCapabilities() {
   const module = await readModule();
   const capabilities = {};
@@ -30,7 +35,7 @@ export async function detectCapabilities() {
   capabilities.http_retrieval = { status: 'available', reason: 'The Node HTTP collector is present; target egress is not yet tested.', adapter: 'node-http', version: CLI_COLLECTOR.version };
   for (const name of ['initial_response', 'network_egress', 'network_metadata', 'request_timing', 'response_bodies']) capabilities[name] = { status: 'not_attempted', reason: 'No target request has been made.', adapter: 'node-http', version: CLI_COLLECTOR.version };
   capabilities.original_source = { status: 'not_attempted', reason: 'No original frontend source was supplied or inspected.' };
-  return { schema_version: '1.0.0', id: `capabilities-${randomUUID()}`, captured_at: new Date().toISOString(), conversation_surface: 'cli', execution_location: 'unknown', browser_context: null, capabilities };
+  return { schema_version: '1.0.0', id: generatedId('capabilities'), captured_at: new Date().toISOString(), conversation_surface: 'cli', execution_location: 'unknown', browser_context: null, capabilities };
 }
 
 export function makeGuideCoverage(catalog, checks, owners = []) {
@@ -71,7 +76,7 @@ export async function newAudit(url, { allowOrigins, fixture = false, maxBytes, t
   }));
   const audit = {
     schema_version: '1.0.0',
-    run: { id: `run-${randomUUID()}`, started_at: now, completed_at: null, status: 'initialized', mode: 'http', test_context: fixture ? 'controlled_fixture' : 'live', collector: CLI_COLLECTOR, target_url: target, action_envelope: 'One explicitly supplied public document; bounded GET and in-scope redirects only. No browser interaction, credentials, link crawl, request replay or state-changing actions.' },
+    run: { id: generatedId('run'), started_at: now, completed_at: null, status: 'initialized', mode: 'http', test_context: fixture ? 'controlled_fixture' : 'live', collector: CLI_COLLECTOR, target_url: target, action_envelope: 'One explicitly supplied public document; bounded GET and in-scope redirects only. No browser interaction, credentials, link crawl, request replay or state-changing actions.' },
     module: { id: module.id, version: module.version, rule_catalog_version: module.rule_catalog_version },
     guide: { revision: '2.0', source: 'Engineering an AI-Agent-Friendly Website — supplied revision 2.0', checklist_version: '1.0.0' },
     goals: module.profiles.map((p, i) => ({ profile: p.id, guide_goal: p.guide_goal, selected: i < 3, reason: i < 3 ? 'Baseline goal retained; unsupported channels remain untested.' : 'Conditional profile; offer/source applicability has not been established.' })),

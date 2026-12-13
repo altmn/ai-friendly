@@ -58,6 +58,98 @@ export function calculateCoverage(audit) {
   };
 }
 
+function incompleteHttp(evidence) {
+  return evidence?.channel === 'http_response' && evidence.observed_data?.complete === false;
+}
+
+// Deciding if a run finished is distinct from validating the shape of its records.
+export function assessAuditCompletion(audit) {
+  const { run, scope, checks, guide_coverage: guide, journeys } = audit;
+  const inventory = scope.coverage_inventory;
+  const evidenceById = new Map(audit.evidence.map((evidence) => [evidence.id, evidence]));
+  const usableEvidence = (ids) => ids.map((id) => evidenceById.get(id)).filter((entry) => entry && !incompleteHttp(entry));
+  const gaps = [];
+  if (run.status !== 'completed') gaps.push(`The run is recorded as ${run.status}.`);
+  if (!run.completed_at) gaps.push('There is no completion time.');
+  if (run.mode === 'no-access') gaps.push('The audit target was inaccessible.');
+  if (!inventory) {
+    gaps.push('No scope inventory was recorded. Full coverage cannot be established from the collected records alone.');
+    for (const [kind, items] of [['route', scope.planned_routes], ['state', scope.planned_states], ['task', scope.priority_tasks], ['file', scope.planned_files ?? []]]) {
+      for (const item of items) gaps.push(`Planned ${kind} ${item} has no reconciled inventory entry.`);
+    }
+  } else {
+    if (inventory.kind !== 'audit') gaps.push('The agreed scope is a review.');
+    if (!inventory.enumeration_complete) gaps.push('The inventory of in-scope work is still open.');
+    if (!inventory.basis.trim() || !inventory.items.length) gaps.push('The inventory needs a scope basis and at least one in-scope item.');
+
+    const statesById = new Map(audit.states.map((state) => [state.id, state]));
+    const checksById = new Map(checks.map((check) => [check.id, check]));
+    const planned = {
+      route: new Set(scope.planned_routes), state: new Set(scope.planned_states), task: new Set(scope.priority_tasks),
+      file: new Set(scope.planned_files ?? []), check: new Set(checksById.keys())
+    };
+    const recorded = new Set();
+    const urlMatches = (url, plannedRoute) => {
+      if (!url || ['unknown', 'not_exposed'].includes(url)) return false;
+      try { return new URL(url).href === new URL(plannedRoute, run.target_url ?? undefined).href; }
+      catch { return false; }
+    };
+    for (const item of inventory.items) {
+      const { kind, identifier, disposition, reason, evidence_ids: ids } = item;
+      const label = `${kind} ${identifier}`;
+      const key = JSON.stringify([kind, identifier]);
+      if (recorded.has(key)) gaps.push(`Duplicate inventory entry for ${label}.`);
+      recorded.add(key);
+      if (!planned[kind].has(identifier)) gaps.push(`Inventory entry ${label} is absent from the recorded plan.`);
+      if (disposition === 'pending' || disposition === 'blocked') {
+        gaps.push(`${label} is ${disposition}: ${reason}`);
+        continue;
+      }
+      const evidence = usableEvidence(ids);
+      if (!evidence.length || !reason.trim()) {
+        gaps.push(`${label} lacks evidence or a reason for its ${disposition} disposition.`);
+        continue;
+      }
+      if (disposition === 'assessed' && kind === 'route' && !evidence.some((entry) =>
+        urlMatches(entry.sanitized_url, identifier) || urlMatches(statesById.get(entry.state_id)?.url, identifier))) {
+        gaps.push(`${label} lacks evidence for that route.`);
+      }
+      if (disposition === 'assessed' && kind === 'state' && (!statesById.has(identifier) || !evidence.some((entry) => entry.state_id === identifier))) {
+        gaps.push(`${label} lacks evidence for that observed state.`);
+      }
+      if ((kind === 'file' || kind === 'task') && !evidence.some((entry) => {
+        const observation = entry.observed_data?.coverage_observation;
+        return (kind !== 'file' || entry.channel === 'source') && observation?.kind === kind &&
+          observation.identifier === identifier && observation.complete === true;
+      })) gaps.push(`${label} lacks a complete observation for that ${kind}.`);
+      if (kind === 'check') {
+        const check = checksById.get(identifier);
+        const agrees = disposition === 'inapplicable' ? check?.outcome === 'inapplicable' : ['passed', 'failed'].includes(check?.outcome);
+        if (!agrees || !evidence.some((entry) => check?.evidence_ids.includes(entry.id))) gaps.push(`${label} disagrees with its recorded outcome or evidence.`);
+      }
+    }
+    for (const [kind, identifiers] of Object.entries(planned)) {
+      for (const identifier of identifiers) if (!recorded.has(JSON.stringify([kind, identifier]))) gaps.push(`Planned ${kind} ${identifier} is missing from the coverage inventory.`);
+    }
+    for (const state of audit.states) if (!planned.state.has(state.id)) gaps.push(`Observed state ${state.id} is missing from the plan.`);
+  }
+  if (!checks.some((check) => ['passed', 'failed'].includes(check.outcome))) gaps.push('No frontend check has an evaluated pass or failure.');
+  const reportedFailures = new Set(audit.findings.filter((finding) => finding.status === 'confirmed').flatMap((finding) => finding.check_ids));
+  for (const check of checks) {
+    if (check.outcome === 'untested' || check.outcome === 'cantTell') gaps.push(`Check ${check.id} (${check.rule_id}) is ${check.outcome}: ${check.reason}`);
+    if (check.outcome === 'inapplicable' && (check.reason_code !== 'not_applicable' || !check.evidence_ids.length)) gaps.push(`Check ${check.id} lacks evidence for inapplicability.`);
+    if (check.outcome === 'failed' && !reportedFailures.has(check.id)) gaps.push(`Failed check ${check.id} is missing from the findings.`);
+  }
+  for (const item of guide) {
+    if (item.applicability === 'unknown' || ['untested', 'cantTell', 'frontend_partially_assessed'].includes(item.disposition)) gaps.push(`Guide requirement ${item.checklist_id} has unresolved frontend coverage: ${item.reason}`);
+    if (item.applicability === 'inapplicable' && (item.disposition !== 'inapplicable' || !usableEvidence(item.evidence_ids ?? []).length)) gaps.push(`Guide requirement ${item.checklist_id} lacks evidence for inapplicability.`);
+  }
+  for (const journey of journeys) {
+    if (journey.outcome.execution === 'unresolved') gaps.push(`Task trial ${journey.id} remains unresolved.`);
+  }
+  return { audit_complete: gaps.length === 0, coverage_gaps: gaps };
+}
+
 function allObjects(value, visit) {
   if (!value || typeof value !== 'object') return;
   if (!Array.isArray(value)) visit(value);
@@ -174,7 +266,11 @@ export async function validateAudit(audit, { catalog: suppliedCatalog, checkCoun
       }
       for (const capability of required) {
         const allowed = requiredChannels[capability];
-        if (allowed && !allowed.some((channel) => channels.has(channel))) errors.push(`Check ${check.id}: ${capability} requires corresponding evidence (${allowed.join(' or ')}); a global capability flag is insufficient.`);
+        if (allowed && !allowed.some((channel) => channels.has(channel))) {
+          errors.push(`Check ${check.id}: ${capability} requires corresponding evidence (${allowed.join(' or ')}); a global capability flag is insufficient.`);
+        } else if (['initial_response', 'http_retrieval'].includes(capability) && !evidence.some((entry) => entry.channel === 'http_response' && !incompleteHttp(entry))) {
+          errors.push(`Check ${check.id}: ${capability} requires a usable response; an explicitly incomplete HTTP response cannot support an evaluated outcome.`);
+        }
       }
     }
   }
@@ -225,12 +321,15 @@ export async function validateAudit(audit, { catalog: suppliedCatalog, checkCoun
       for (const owner of ownerRules.values()) if (owner.guide_checklist_ids.includes(item.checklist_id) && !item.owner_verification_ids.includes(owner.id)) errors.push(`Guide item ${item.checklist_id}: applicable owner-verification disposition omits ${owner.id}.`);
     }
     if (item.disposition === 'frontend_assessed' && (!item.check_ids.length || item.check_ids.some((id) => !['passed', 'failed', 'inapplicable'].includes(indices.checks.get(id)?.outcome)))) errors.push(`Guide item ${item.checklist_id}: fully assessed disposition has missing or unresolved checks.`);
-    if (item.disposition === 'frontend_assessed') {
+    if (item.disposition === 'frontend_assessed' || (audit.run.status === 'completed' && item.applicability === 'applicable')) {
       const mappedRules = catalog.rules.filter((rule) => rule.evidence_scope !== 'owner_verification_required' && rule.guide_checklist_ids.includes(item.checklist_id));
       for (const rule of mappedRules) {
         const instances = audit.checks.filter((check) => check.rule_id === rule.id);
         if (!item.rule_ids.includes(rule.id) || !instances.length) errors.push(`Guide item ${item.checklist_id}: fully assessed disposition omits mapped rule ${rule.id}.`);
-        for (const check of instances) if (!item.check_ids.includes(check.id) || !['passed', 'failed', 'inapplicable'].includes(check.outcome)) errors.push(`Guide item ${item.checklist_id}: fully assessed disposition omits or overstates planned check ${check.id}.`);
+        for (const check of instances) {
+          if (!item.check_ids.includes(check.id) || !['passed', 'failed', 'inapplicable'].includes(check.outcome)) errors.push(`Guide item ${item.checklist_id}: fully assessed disposition omits or overstates planned check ${check.id}.`);
+          if (item.disposition === 'owner_verification_required' && check.outcome !== 'inapplicable') errors.push(`Guide item ${item.checklist_id}: owner-only disposition conceals frontend check ${check.id}.`);
+        }
       }
     }
     if (item.disposition === 'inapplicable' && item.applicability !== 'inapplicable') errors.push(`Guide item ${item.checklist_id}: inapplicable disposition conflicts with applicability.`);
@@ -255,6 +354,10 @@ export async function validateAudit(audit, { catalog: suppliedCatalog, checkCoun
     if (bad.length && ['demonstrated_for_tested_scope', 'usable_with_friction'].includes(verdict.verdict)) errors.push(`Verdict ${verdict.profile}: material incorrect effects cannot be aggregated into a positive profile verdict.`);
   }
   if (checkCounts && !jsonEqual(audit.coverage, calculateCoverage(audit))) errors.push('Coverage counters differ from canonical checks, states, guide dispositions, owner items or journeys. Recalculate without changing outcomes.');
+  if (audit.run.status === 'completed') {
+    const { coverage_gaps } = assessAuditCompletion(audit);
+    errors.push(...coverage_gaps.map((gap) => `Audit completeness: ${gap}`));
+  }
   return [...new Set(errors)];
 }
 
